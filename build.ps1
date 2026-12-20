@@ -103,7 +103,11 @@ try {
     try {
         # -- Rust toolchain -----------------------------------------------------
         Step 'Installing the pinned Rust toolchain (studio\rust-toolchain.toml)'
-        Run 'rustup' @('toolchain', 'install')
+        # No self-update here: rustup goes on replacing its own files in
+        # .cargo\bin after it returns, and the cargo started next collides with
+        # it ("could not remove rustup-init.exe: Access is denied"). Update
+        # rustup on its own with "rustup self update".
+        Run 'rustup' @('toolchain', 'install', '--no-self-update')
 
         # -- 2. The Chroma stand-in DLL ------------------------------------------
         Step 'Building the Chroma DLL, 64-bit'
