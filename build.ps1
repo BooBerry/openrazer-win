@@ -17,6 +17,8 @@
 #   -Python <path>   the Python to make the venv with (default: py -3, then python)
 #   -SkipDaemon      reuse dist\openrazer-win.exe from an earlier run
 #   -SkipChecks      do not run the built programs' self-tests
+#   -CopyTo <folder> also put the installer there (default: your Desktop)
+#   -NoCopy          leave the installer in dist\ only
 #
 # Kept ASCII-only: Windows PowerShell 5.1 reads a script without a BOM in the
 # ANSI code page.
@@ -25,7 +27,9 @@
 param(
     [string]$Python = '',
     [switch]$SkipDaemon,
-    [switch]$SkipChecks
+    [switch]$SkipChecks,
+    [string]$CopyTo = '',
+    [switch]$NoCopy
 )
 
 $ErrorActionPreference = 'Stop'
@@ -141,6 +145,13 @@ try {
             if ($check.ExitCode -ne 0) { throw 'The installer self-test failed: it has no programs inside it.' }
         }
         Copy-Item $Setup $Dist -Force
+        if (-not $NoCopy) {
+            # The Desktop as Windows has it, which may be in OneDrive.
+            if (-not $CopyTo) { $CopyTo = [Environment]::GetFolderPath('Desktop') }
+            Step "Copying the installer to $CopyTo"
+            New-Item -ItemType Directory -Force $CopyTo | Out-Null
+            Copy-Item $Setup $CopyTo -Force
+        }
     } finally {
         Pop-Location
         Remove-Item Env:OPENRAZER_STUDIO_CHROMA -ErrorAction SilentlyContinue
@@ -151,6 +162,7 @@ try {
     Write-Host ''
     Write-Host "Done in $minutes min." -ForegroundColor Green
     Write-Host "  Installer: $(Join-Path $Dist 'openrazer-studio-setup.exe')"
+    if (-not $NoCopy) { Write-Host "             $(Join-Path $CopyTo 'openrazer-studio-setup.exe')" }
     Write-Host "  Daemon:    $Daemon"
     Write-Host "  Studio:    $(Join-Path $Studio 'target\release\openrazer-studio.exe')"
     Write-Host "  Chroma:    $(Join-Path $Studio 'target\chroma')"
