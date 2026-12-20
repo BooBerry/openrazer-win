@@ -267,7 +267,10 @@ fn card(app: &mut App, ui: &mut egui::Ui, device: &Device, snap: &Snapshot, row:
                 ui.horizontal(|ui| {
                     ui.spacing_mut().item_spacing.x = 6.0;
                     let line = format!("{} · {}", kind_label(&device.kind), super::device::connection(caps.as_ref()));
-                    ui.label(RichText::new(line).size(12.5).color(TEXT_DIM));
+                    let line = ui.label(RichText::new(line).size(12.5).color(TEXT_DIM));
+                    if let Some(how) = super::device::connection_detail(caps.as_ref()) {
+                        line.on_hover_text(how);
+                    }
                     ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                         if detail.game_mode == Some(true) {
                             widgets::badge(ui, t("Game mode"), theme::WARN);

@@ -933,4 +933,6 @@ pub const RU: &[(&str, &str)] = &[
     ("Ported from changes to OpenRazer that are not merged yet. Without the switch, the dock is only lit, as before.", "Перенесено из изменений OpenRazer, которые ещё не приняты. Без этого переключателя док-станция, как и раньше, только светится."),
     ("Tried on the emulator only so far: nobody has checked it on Windows with a real dock. If something goes wrong, switch it off.", "Пока проверено только на эмуляторе: на Windows с настоящей док-станцией это ещё никто не проверял. Если что-то пойдёт не так, выключите."),
     ("Shown in Studio and the tray instead of the model's name. Leave it empty for the model's name.", "Показывается в Studio и в трее вместо названия модели. Оставьте пустым, чтобы показывать название модели."),
+    ("Docked", "На доке"),
+    ("Connected through the Mouse Dock Pro.", "Подключена через Mouse Dock Pro."),
 ];

@@ -381,7 +381,10 @@ fn header(app: &mut App, ui: &mut egui::Ui, device: &Device, snap: &Snapshot) {
             if let Some(firmware) = &device.firmware {
                 facts.push(tf("Firmware {}", &[firmware]));
             }
-            ui.add(egui::Label::new(RichText::new(facts.join("  ·  ")).size(13.0).color(TEXT_DIM)).truncate());
+            let line = ui.add(egui::Label::new(RichText::new(facts.join("  ·  ")).size(13.0).color(TEXT_DIM)).truncate());
+            if let Some(how) = connection_detail(caps) {
+                line.on_hover_text(how);
+            }
             ui.allocate_ui_with_layout(vec2(text_width, 22.0), Layout::left_to_right(Align::Center), |ui| {
                 ui.set_min_height(22.0);
                 ui.spacing_mut().item_spacing.x = 8.0;
@@ -1045,11 +1048,17 @@ fn link_app_dialog(app: &mut App, ui: &mut egui::Ui) {
 /// How the device is connected, in a word or two, from what it reports.
 pub fn connection(caps: Option<&Value>) -> &'static str {
     match caps {
-        // A mouse reached through a Mouse Dock Pro: the dock is its connection.
-        Some(c) if c["docked"].is_object() => "Mouse Dock Pro",
+        // A mouse reached through a Mouse Dock Pro; About names the dock.
+        Some(c) if c["docked"].is_object() => t("Docked"),
         Some(c) if c["protocol"] == "razer-ble" => "Bluetooth",
         _ => "USB",
     }
+}
+
+/// More about how the device is connected than [`connection`] says, where
+/// there is more: which dock a docked mouse is on.
+pub fn connection_detail(caps: Option<&Value>) -> Option<&'static str> {
+    caps.filter(|c| c["docked"].is_object()).map(|_| t("Connected through the Mouse Dock Pro."))
 }
 
 /// A Mouse Dock Pro's slots, and pairing a mouse with it (experimental:

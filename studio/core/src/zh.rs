@@ -911,4 +911,6 @@ pub const ZH: &[(&str, &str)] = &[
     ("Ported from changes to OpenRazer that are not merged yet. Without the switch, the dock is only lit, as before.", "移植自尚未合并的 OpenRazer 更改。不开启此开关时，底座和以前一样只有灯光。"),
     ("Tried on the emulator only so far: nobody has checked it on Windows with a real dock. If something goes wrong, switch it off.", "目前只在模拟器上测试过：还没有人在 Windows 上用真实底座验证过。如果出现问题，请将其关闭。"),
     ("Shown in Studio and the tray instead of the model's name. Leave it empty for the model's name.", "在 Studio 和托盘中代替型号名称显示。留空则显示型号名称。"),
+    ("Docked", "底座连接"),
+    ("Connected through the Mouse Dock Pro.", "通过 Mouse Dock Pro 连接。"),
 ];
