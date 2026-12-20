@@ -111,7 +111,7 @@ def test_switched_on_the_paired_mouse_is_listed_with_its_own_serial(tmp_path):
     dock = _dock()
     manager, _ = _manager(tmp_path, dock)
     (mouse,) = _docked(manager)
-    assert mouse.name == 'Razer Basilisk V3 Pro (Mouse Dock Pro)'
+    assert mouse.name == 'Razer Basilisk V3 Pro'
     assert mouse.pid == BASILISK_V3_PRO
     assert mouse.serial == 'MOUSE0001'
     # Asked through the dock on the relay's transaction id, and nothing else.
@@ -227,7 +227,7 @@ def test_pairing_a_mouse_in_pairing_mode_lists_it(tmp_path):
     dock.nearby[0x00CD] = FakeRazerDevice(0x00CD, 'mouse', serial='MOUSE35K')
     slots = dock_device.pair_mouse(0x00CD)
     assert slots[0]['pid'] == 0x00CD and slots[0]['available'] is True
-    assert slots[0]['name'] == 'Razer Basilisk V3 Pro 35K (Mouse Dock Pro)'
+    assert slots[0]['name'] == 'Razer Basilisk V3 Pro 35K'
     sent = [(r.command_id, r.transaction_id) for r in dock.sent_reports
             if r.command_id in (0x46, 0x41, 0x86, 0xB9)]
     assert sent == [(0x46, 0x1F), (0x46, 0x1F), (0x41, 0x1F),
@@ -295,7 +295,7 @@ def test_the_switch_is_off_until_turned_on_and_is_remembered(service, tmp_path):
     status = service.rpc_experimental_set('mouse_dock_pro', True)
     assert status == {'mouse_dock_pro': True}
     names = sorted(d['name'] for d in service.rpc_list_devices())
-    assert names == ['Razer Basilisk V3 Pro (Mouse Dock Pro)', 'Razer Mouse Dock Pro']
+    assert names == ['Razer Basilisk V3 Pro', 'Razer Mouse Dock Pro']
     assert ExperimentalSettings(str(tmp_path / 'e.json')).enabled('mouse_dock_pro')
 
 
@@ -319,6 +319,6 @@ def test_the_dock_slots_and_8000_hz_over_rpc(service):
     rows = {d['name']: d['serial'] for d in service.rpc_list_devices()}
     slots = service.rpc_call(rows['Razer Mouse Dock Pro'], 'get_dock_slots')
     assert slots[0]['pid'] == BASILISK_V3_PRO and slots[0]['supported'] is True
-    mouse = rows['Razer Basilisk V3 Pro (Mouse Dock Pro)']
+    mouse = rows['Razer Basilisk V3 Pro']
     service.rpc_call(mouse, 'set_poll_rate', [8000])
     assert service.rpc_call(mouse, 'get_poll_rate') == 8000

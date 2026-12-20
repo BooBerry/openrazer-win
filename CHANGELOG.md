@@ -12,6 +12,12 @@ uses [semantic versioning](https://semver.org/).
   whichever monitor it was on) and whether it was maximized are remembered and
   put back the next time Studio starts. If that monitor has been unplugged
   since, Windows moves the window onto one that is there.
+- **Give a device a name of your own.** Type it on the device's *About* tab;
+  Studio shows it in the device list, on the device's page, in the tray and in
+  on-screen hints. Leave it empty to go back to the model's name. A tray name
+  set in *Settings* still wins in the tray.
+- **The device list can be made wider.** Drag the edge of the left-hand column
+  so long device names fit; Studio remembers the width.
 - **Experimental: the Mouse Dock Pro as a mouse's receiver.** Switched on in
   *Settings › Experimental*, a mouse paired with a Mouse Dock Pro is listed on
   its own and set up through the dock, with up to 8000 Hz on the Basilisk V3

@@ -26,9 +26,6 @@ from .transport import Transport
 
 logger = logging.getLogger(__name__)
 
-#: How the docked mouse's name ends instead of "(Wireless)".
-DOCKED_SUFFIX = ' (Mouse Dock Pro)'
-
 #: The daemon methods a docked mouse needs for its polling rate, whatever the
 #: mouse on its own receiver declares.
 _POLL_METHODS = frozenset({'get_poll_rate', 'set_poll_rate', 'get_supported_poll_rates'})
@@ -79,12 +76,16 @@ class RelayTransport:
 
 
 def docked_info(info: DeviceInfo) -> DeviceInfo:
-    """The record of the mouse `info` describes, as it is when on its dock."""
+    """The record of the mouse `info` describes, as it is when on its dock.
+
+    Its name is the model's alone: how it is connected is in its capabilities
+    (``docked``), where a client can show it beside the name.
+    """
     name = info.name
     if name.endswith(' (Wireless)'):
         name = name[:-len(' (Wireless)')]
     return dataclasses.replace(
-        info, name=name + DOCKED_SUFFIX,
+        info, name=name,
         poll_rates=tuple(dock_protocol.DOCKED_MICE.get(info.pid, dock_protocol.PLAIN_RATES)),
         methods=frozenset(info.methods) | _POLL_METHODS)
 

@@ -377,8 +377,13 @@ fn header(app: &mut App, ui: &mut egui::Ui, device: &Device, snap: &Snapshot) {
             let (rect, response) = ui.allocate_exact_size(vec2(text_width, 30.0), Sense::hover());
             ui.painter().galley(egui::pos2(rect.left(), rect.center().y - name.size().y / 2.0), name, TEXT);
             response.on_hover_text(&device.name);
-            let bluetooth = caps.is_some_and(|c| c["protocol"] == "razer-ble");
-            let mut facts = vec![kind_label(&device.kind).to_string(), if bluetooth { "Bluetooth".into() } else { "USB".into() }, format!("1532:{:04X}", device.pid)];
+            let link = match caps {
+                // A mouse reached through a Mouse Dock Pro: the dock is its connection.
+                Some(c) if c["docked"].is_object() => "Mouse Dock Pro",
+                Some(c) if c["protocol"] == "razer-ble" => "Bluetooth",
+                _ => "USB",
+            };
+            let mut facts = vec![kind_label(&device.kind).to_string(), link.to_string(), format!("1532:{:04X}", device.pid)];
             if let Some(firmware) = &device.firmware {
                 facts.push(tf("Firmware {}", &[firmware]));
             }
@@ -1144,7 +1149,22 @@ fn about(app: &mut App, ui: &mut egui::Ui, device: &Device, snap: &Snapshot) {
                     }
                 }
                 // The name in full on a line of its own; the short facts together.
-                g.value(t("Name"), &device.name);
+                // A name of its own, kept by Studio under the same key as its
+                // tray name: one mouse on its cable, receiver or dock is one name.
+                let key = super::battery::key(snap, device);
+                let mut name = app.settings.device_names.get(&key).cloned().unwrap_or_default();
+                let mut renamed = false;
+                g.field(t("Name"), t("Shown in Studio and the tray instead of the model's name. Leave it empty for the model's name."), |ui| {
+                    renamed = widgets::text_field(ui, &mut name, &super::app::short_name(&device.name), 240.0).changed();
+                });
+                if renamed {
+                    match name.trim().is_empty() {
+                        true => app.settings.device_names.remove(&key),
+                        false => app.settings.device_names.insert(key, name),
+                    };
+                    app.save_settings();
+                }
+                g.value(t("Model"), &device.name);
                 let mut facts: Vec<(&str, String)> = vec![
                     (t("Type"), kind_label(&device.kind).to_string()),
                     (t("USB id"), format!("1532:{:04X}", device.pid)),

@@ -64,6 +64,9 @@ pub struct Settings {
     pub recent_colours: Vec<[u8; 3]>,
     /// Games given the stand-in for Razer's Chroma SDK DLL, by their program.
     pub chroma_games: Vec<String>,
+    /// The name each device is given in Studio, by serial, where it isn't its
+    /// own. The tray uses it too, unless the device has a tray name.
+    pub device_names: BTreeMap<String, String>,
     /// The name each device has in the tray, by serial, where it isn't its own.
     pub tray_names: BTreeMap<String, String>,
     /// Devices left out of the tray, by serial.
@@ -86,6 +89,8 @@ pub struct Settings {
     pub osd: bool,
     /// Where the window was when last seen; none until it has been opened.
     pub window: Option<WindowPlace>,
+    /// How wide the navigation column was dragged to; none for its own width.
+    pub nav_width: Option<f32>,
 }
 
 impl Default for Settings {
@@ -105,6 +110,7 @@ impl Default for Settings {
             effects_before: BTreeMap::new(),
             recent_colours: Vec::new(),
             chroma_games: Vec::new(),
+            device_names: BTreeMap::new(),
             tray_names: BTreeMap::new(),
             tray_hidden: BTreeSet::new(),
             tray_battery_icons: false,
@@ -116,6 +122,7 @@ impl Default for Settings {
             low_battery_system_notification: false,
             osd: false,
             window: None,
+            nav_width: None,
         }
     }
 }

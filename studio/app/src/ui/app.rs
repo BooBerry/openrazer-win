@@ -29,8 +29,11 @@ struct TrayIcon(Tray);
 // removing an icon from the tray is a call to the shell that any thread can make.
 unsafe impl Send for TrayIcon {}
 
-/// The width of the navigation column.
+/// The width of the navigation column, until it is dragged wider or narrower.
 const NAV_WIDTH: f32 = 224.0;
+/// How far it can be dragged: narrower cuts the page names, wider than this
+/// takes more from the page than a long device name needs.
+const NAV_WIDTHS: std::ops::RangeInclusive<f32> = 200.0..=480.0;
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum Page {
@@ -246,6 +249,19 @@ impl App {
     }
 
     /// Save the settings, and hand the app-switching thread its copy.
+    /// Keep the navigation column's width once a drag of its edge has ended:
+    /// one write, not one a frame.
+    fn remember_nav_width(&mut self, ctx: &egui::Context, width: f32) {
+        if self.capture.is_some() || ctx.input(|i| i.pointer.any_down()) {
+            return;
+        }
+        let width = width.round();
+        if (width - self.settings.nav_width.unwrap_or(NAV_WIDTH)).abs() >= 1.0 {
+            self.settings.nav_width = Some(width);
+            self.save_settings();
+        }
+    }
+
     pub fn save_settings(&mut self) {
         self.settings.save();
         *self.rules.lock().unwrap() = self.settings.clone();
@@ -384,7 +400,8 @@ impl eframe::App for App {
             ctx.send_viewport_cmd(egui::ViewportCommand::CancelClose);
             shell::hide();
         }
-        let snap = self.shared.lock().unwrap().clone();
+        let mut snap = self.shared.lock().unwrap().clone();
+        snap.names = self.settings.device_names.clone();
         self.sync(&snap);
         self.flush_pending(ctx);
         // Worked out in the tray too, where they are read and warned about.
@@ -411,12 +428,17 @@ impl eframe::App for App {
             self.toast(tf("Updated to {}", &[&version]), false);
         }
 
-        egui::SidePanel::left("nav")
-            .exact_width(NAV_WIDTH)
-            .resizable(false)
+        // The column's edge can be dragged, so long device names fit; its
+        // width is kept, but not for a screenshot, which is always the same.
+        let saved = self.settings.nav_width.filter(|_| self.capture.is_none()).unwrap_or(NAV_WIDTH);
+        let nav = egui::SidePanel::left("nav")
+            .default_width(saved.clamp(*NAV_WIDTHS.start(), *NAV_WIDTHS.end()))
+            .width_range(NAV_WIDTHS)
+            .resizable(self.capture.is_none())
             .show_separator_line(true)
             .frame(Frame::new().fill(NAV).inner_margin(Margin { left: 12, right: 12, top: 18, bottom: 14 }))
             .show(ctx, |ui| self.nav(ui, &snap));
+        self.remember_nav_width(ctx, nav.response.rect.width());
         egui::CentralPanel::default().frame(Frame::new().fill(theme::BG).inner_margin(Margin { left: 32, right: 28, top: 20, bottom: 0 })).show(ctx, |ui| {
             ui.set_max_width(ui.available_width().min(1480.0));
             self.page(ui, &snap)
@@ -783,12 +805,21 @@ pub fn short_name(name: &str) -> String {
 /// another device here has the same name -- two headsets of one model would
 /// otherwise look like one device listed twice.
 pub fn title(device: &Device, snap: &Snapshot) -> String {
+    // A name of its own is the one to go by, and tells it apart already.
+    if let Some(given) = given_name(snap, &super::battery::key(snap, device)) {
+        return given.to_string();
+    }
     let name = short_name(&device.name);
     if snap.devices.iter().filter(|d| d.name == device.name).count() < 2 {
         return name;
     }
     let tail: Vec<char> = device.serial.chars().rev().take(4).collect();
     format!("{name} · {}", tail.into_iter().rev().collect::<String>())
+}
+
+/// The name the device filed under `key` was given in Studio, if any.
+pub fn given_name<'a>(snap: &'a Snapshot, key: &str) -> Option<&'a str> {
+    snap.names.get(key).map(|name| name.trim()).filter(|name| !name.is_empty())
 }
 
 pub fn kind_label(kind: &str) -> &'static str {
@@ -866,5 +897,15 @@ mod tests {
         assert_eq!(title(&snap.devices[0], &snap), "Kraken Kitty V2 BT · 3460");
         assert_eq!(title(&snap.devices[1], &snap), "Kraken Kitty V2 BT · 3560");
         assert_eq!(title(&snap.devices[2], &snap), "Viper");
+    }
+
+    #[test]
+    fn a_name_given_in_studio_is_used_as_it_was_typed() {
+        let mut snap = Snapshot { devices: vec![device("PM1", "Razer Basilisk V3 Pro"), device("PM2", "Razer Viper")], ..Default::default() };
+        snap.names.insert("PM1".into(), " Desk mouse ".into());
+        snap.names.insert("PM2".into(), "   ".into());
+        assert_eq!(title(&snap.devices[0], &snap), "Desk mouse");
+        // A name of only spaces is no name.
+        assert_eq!(title(&snap.devices[1], &snap), "Viper");
     }
 }

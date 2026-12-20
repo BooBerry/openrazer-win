@@ -54,7 +54,8 @@ pub fn entries(snap: &Snapshot) -> Vec<Entry> {
     }
     for (key, last) in &snap.batteries.devices {
         if !last.name.is_empty() && !entries.iter().any(|e| &e.key == key) {
-            entries.push(Entry { key: key.clone(), name: short_name(&last.name), level: Some(last.level), live: false, charging: false, seen: Some(last.at) });
+            let name = super::app::given_name(snap, key).map_or_else(|| short_name(&last.name), str::to_string);
+            entries.push(Entry { key: key.clone(), name, level: Some(last.level), live: false, charging: false, seen: Some(last.at) });
         }
     }
     entries

@@ -140,6 +140,9 @@ pub struct Snapshot {
     pub snaptap_deny_error: Option<String>,
     /// The daemon's experiments, name -> on; null from a daemon without them.
     pub experimental: Value,
+    /// The names devices were given in Studio, by battery key: not the
+    /// daemon's, put in by the window each frame from its settings.
+    pub names: std::collections::BTreeMap<String, String>,
 }
 
 pub enum Command {
