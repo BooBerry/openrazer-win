@@ -4,6 +4,20 @@ All notable changes to this project are documented here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the project
 uses [semantic versioning](https://semver.org/).
 
+## [Unreleased]
+
+### Added
+
+- **Studio's window opens where you left it.** Its size, its place (on
+  whichever monitor it was on) and whether it was maximized are remembered and
+  put back the next time Studio starts. If that monitor has been unplugged
+  since, Windows moves the window onto one that is there.
+
+### Fixed
+
+- A maximized Studio window sent to the tray came back at its smaller size;
+  it now comes back maximized.
+
 ## [1.8.0] - 2026-12-10
 
 ### Added

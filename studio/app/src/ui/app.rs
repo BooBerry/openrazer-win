@@ -104,6 +104,30 @@ pub struct App {
     /// eframe shows the window after its first frame whatever the viewport
     /// asked for, so a background start hides it again for a few frames.
     hide_frames: u8,
+    /// Remembering where the window is, between runs.
+    place: WindowMemory,
+}
+
+/// The window opens where it was left, at the size it had, maximized if it
+/// was; and where it is now is saved whenever that changes.
+struct WindowMemory {
+    /// Off for a screenshot run, or one given a size to check the design at.
+    on: bool,
+    /// Maximizing is asked of egui on the first frame, so it knows of it.
+    maximize: bool,
+    /// When the window's place was last looked at: not every frame.
+    checked: Instant,
+}
+
+impl WindowMemory {
+    fn start(settings: &Settings) -> WindowMemory {
+        let on = std::env::var_os("OPENRAZER_STUDIO_CAPTURE").is_none() && std::env::var_os("OPENRAZER_STUDIO_SIZE").is_none();
+        let saved = settings.window.filter(|_| on);
+        if let Some(saved) = &saved {
+            shell::restore_placement(saved);
+        }
+        WindowMemory { on, maximize: saved.is_some_and(|s| s.maximized), checked: Instant::now() }
+    }
 }
 
 /// For checking the design: `OPENRAZER_STUDIO_CAPTURE=path.png` saves one
@@ -178,6 +202,7 @@ impl App {
             requested: false,
         });
         let updates = Updater::start(cc.egui_ctx.clone(), settings.check_updates && capture.is_none());
+        let place = WindowMemory::start(&settings);
 
         App {
             shared,
@@ -204,6 +229,7 @@ impl App {
             tray_batteries: Vec::new(),
             low_battery: Default::default(),
             hide_frames: if background && tray_ok { 4 } else { 0 },
+            place,
             capture,
             macros_opened: None,
             settings_ui: Default::default(),
@@ -224,6 +250,41 @@ impl App {
         self.settings.save();
         *self.rules.lock().unwrap() = self.settings.clone();
         self.updates.set_enabled(self.settings.check_updates);
+    }
+
+    /// Maximize the window on its first frame if it was left maximized, and
+    /// save where it is when that has changed. Looked at once a second at
+    /// most, and once more a second after any frame, so the end of a drag is
+    /// caught though nothing else asks for a frame.
+    fn remember_place(&mut self, ctx: &egui::Context) {
+        if !self.place.on {
+            return;
+        }
+        // While a background start parks the window it is not where it will be.
+        if self.hide_frames > 0 {
+            return;
+        }
+        if std::mem::take(&mut self.place.maximize) {
+            // Parked in the tray, the window comes back maximized when opened;
+            // asking egui would show it now.
+            if !shell::restore_to_maximized() {
+                ctx.send_viewport_cmd(egui::ViewportCommand::Maximized(true));
+            }
+            return;
+        }
+        let closing = ctx.input(|i| i.viewport().close_requested());
+        let since = self.place.checked.elapsed();
+        if !closing && since < Duration::from_secs(1) {
+            // A frame comes with a move or a resize, but none may follow the last.
+            ctx.request_repaint_after(Duration::from_secs(1) - since);
+            return;
+        }
+        self.place.checked = Instant::now();
+        let Some(now) = shell::placement() else { return };
+        if self.settings.window != Some(now) {
+            self.settings.window = Some(now);
+            self.save_settings();
+        }
     }
 
     /// Seconds since the window opened, for animations.
@@ -318,6 +379,7 @@ impl eframe::App for App {
             shell::hide();
             ctx.request_repaint();
         }
+        self.remember_place(ctx);
         if ctx.input(|i| i.viewport().close_requested()) && self.settings.close_to_tray && self.tray_ok && self.capture.is_none() {
             ctx.send_viewport_cmd(egui::ViewportCommand::CancelClose);
             shell::hide();

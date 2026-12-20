@@ -26,6 +26,18 @@ pub struct LibraryMacro {
     pub action: Value,
 }
 
+/// Where the window was, to open there again: its restored rectangle in
+/// physical pixels, as Windows keeps it while the window is maximized,
+/// minimized or in the tray, and whether it was maximized.
+#[derive(Clone, Copy, Debug, Serialize, Deserialize, PartialEq, Eq)]
+pub struct WindowPlace {
+    pub left: i32,
+    pub top: i32,
+    pub right: i32,
+    pub bottom: i32,
+    pub maximized: bool,
+}
+
 #[derive(Clone, Debug, Serialize, Deserialize)]
 #[serde(default)]
 pub struct Settings {
@@ -72,6 +84,8 @@ pub struct Settings {
     /// Show a mouse's DPI and profile changes on screen for a moment
     /// (issue #60). An experiment, so off unless switched on.
     pub osd: bool,
+    /// Where the window was when last seen; none until it has been opened.
+    pub window: Option<WindowPlace>,
 }
 
 impl Default for Settings {
@@ -101,6 +115,7 @@ impl Default for Settings {
             low_battery_popup_seconds: 10,
             low_battery_system_notification: false,
             osd: false,
+            window: None,
         }
     }
 }
@@ -154,6 +169,15 @@ mod tests {
         assert!(settings.check_updates && settings.auto_switch);
         assert!(!settings.osd, "on-screen hints stay off until asked for");
         assert!(!Settings::default().osd);
+        assert_eq!(settings.window, None, "a file from before the window was remembered opens it where it always opened");
+    }
+
+    #[test]
+    fn the_window_place_survives_a_save() {
+        let settings = Settings { window: Some(WindowPlace { left: -1600, top: 40, right: -200, bottom: 960, maximized: true }), ..Default::default() };
+        let text = serde_json::to_string(&settings).unwrap();
+        let back: Settings = serde_json::from_str(&text).unwrap();
+        assert_eq!(back.window, settings.window);
     }
 
     #[test]

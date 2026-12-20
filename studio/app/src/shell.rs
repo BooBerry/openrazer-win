@@ -18,6 +18,7 @@ pub const WINDOW_TITLE: &str = "OpenRazer Studio";
 #[cfg(windows)]
 mod win {
     use super::WINDOW_TITLE;
+    use crate::settings::WindowPlace;
     use std::ffi::c_void;
     use windows_sys::Win32::Foundation::{GetLastError, ERROR_ALREADY_EXISTS, HWND, POINT, RECT};
     use windows_sys::Win32::Graphics::Dwm::{
@@ -31,7 +32,8 @@ mod win {
     use windows_sys::Win32::UI::WindowsAndMessaging::{
         CreateWindowExW, DestroyWindow, FindWindowW, GetWindow, GetWindowLongPtrW, GetWindowPlacement, IsIconic, IsWindowVisible, LoadIconW,
         SetForegroundWindow, SetWindowLongPtrW, SetWindowPlacement, ShowWindow, SystemParametersInfoW, GWL_EXSTYLE, GW_HWNDPREV, HWND_MESSAGE,
-        IDI_WARNING, SPI_GETWORKAREA, SW_HIDE, SW_RESTORE, SW_SHOW, SW_SHOWMINNOACTIVE, WINDOWPLACEMENT, WPF_SETMINPOSITION, WS_EX_APPWINDOW,
+        IDI_WARNING, SPI_GETWORKAREA, SW_HIDE, SW_RESTORE, SW_SHOW, SW_SHOWMAXIMIZED, SW_SHOWMINNOACTIVE, WINDOWPLACEMENT, WPF_RESTORETOMAXIMIZED,
+        WPF_SETMINPOSITION, WS_EX_APPWINDOW,
         WS_EX_NOACTIVATE, WS_EX_TOOLWINDOW, WS_EX_TOPMOST, WS_EX_TRANSPARENT,
     };
 
@@ -221,17 +223,83 @@ mod win {
                 let mut place: WINDOWPLACEMENT = std::mem::zeroed();
                 place.length = std::mem::size_of::<WINDOWPLACEMENT>() as u32;
                 GetWindowPlacement(hwnd, &mut place);
-                place.flags = WPF_SETMINPOSITION;
+                // Keep "restore to maximized": without it a maximized window
+                // came back from the tray at its smaller size.
+                let maximized = place.showCmd == SW_SHOWMAXIMIZED as u32 || place.flags & WPF_RESTORETOMAXIMIZED != 0;
+                place.flags = WPF_SETMINPOSITION | if maximized { WPF_RESTORETOMAXIMIZED } else { 0 };
                 place.ptMinPosition = POINT { x: -32000, y: -32000 };
                 place.showCmd = SW_SHOWMINNOACTIVE as u32;
                 SetWindowPlacement(hwnd, &place);
             }
         }
     }
+
+    fn placement_of(hwnd: HWND) -> Option<WINDOWPLACEMENT> {
+        // SAFETY: WINDOWPLACEMENT is plain data, zeroed, with its length set.
+        unsafe {
+            let mut place: WINDOWPLACEMENT = std::mem::zeroed();
+            place.length = std::mem::size_of::<WINDOWPLACEMENT>() as u32;
+            (GetWindowPlacement(hwnd, &mut place) != 0).then_some(place)
+        }
+    }
+
+    /// Where the window is, to open there next time. Windows keeps the
+    /// restored rectangle while the window is maximized, minimized or parked
+    /// in the tray, so this is right in every state.
+    pub fn placement() -> Option<WindowPlace> {
+        let hwnd = window()?;
+        let place = placement_of(hwnd)?;
+        let r = place.rcNormalPosition;
+        if r.right <= r.left || r.bottom <= r.top {
+            return None;
+        }
+        let iconic = unsafe { IsIconic(hwnd) != 0 };
+        let maximized = place.showCmd == SW_SHOWMAXIMIZED as u32 || (iconic && place.flags & WPF_RESTORETOMAXIMIZED != 0);
+        Some(WindowPlace { left: r.left, top: r.top, right: r.right, bottom: r.bottom, maximized })
+    }
+
+    /// Put the window, not yet shown, back at `saved`'s restored rectangle.
+    /// Done in physical pixels, as Windows gave them, so a monitor at another
+    /// scale than the main one gets the same size back. Windows moves a
+    /// rectangle that is on no monitor now (one unplugged since) onto one.
+    /// Maximizing is left to egui, which has to know about it.
+    pub fn restore_placement(saved: &WindowPlace) {
+        let Some(hwnd) = window() else { return };
+        let Some(mut place) = placement_of(hwnd) else { return };
+        place.rcNormalPosition = RECT { left: saved.left, top: saved.top, right: saved.right, bottom: saved.bottom };
+        place.flags = 0;
+        // SW_HIDE moves the window without showing it: eframe shows it once
+        // its first frame is drawn.
+        place.showCmd = if unsafe { IsWindowVisible(hwnd) } != 0 { SW_SHOW as u32 } else { SW_HIDE as u32 };
+        // Twice: moving onto a monitor at another scale makes winit rescale
+        // the window, and the second time, already there, the size stays.
+        unsafe {
+            SetWindowPlacement(hwnd, &place);
+            SetWindowPlacement(hwnd, &place);
+        }
+    }
+
+    /// If the window is parked in the tray, have it come back maximized when
+    /// it is opened, and say so; otherwise leave it alone.
+    pub fn restore_to_maximized() -> bool {
+        let Some(hwnd) = window() else { return false };
+        if !parked(hwnd) {
+            return false;
+        }
+        let Some(mut place) = placement_of(hwnd) else { return false };
+        // As `hide` leaves it: minimized out of sight, not activated.
+        place.flags = WPF_SETMINPOSITION | WPF_RESTORETOMAXIMIZED;
+        place.ptMinPosition = POINT { x: -32000, y: -32000 };
+        place.showCmd = SW_SHOWMINNOACTIVE as u32;
+        unsafe { SetWindowPlacement(hwnd, &place) };
+        true
+    }
 }
 
 #[cfg(not(windows))]
 mod win {
+    use crate::settings::WindowPlace;
+
     pub fn claim_single_instance() -> bool {
         true
     }
@@ -243,9 +311,16 @@ mod win {
     pub fn above_taskbar(_size: egui::Vec2, _pixels_per_point: f32) -> Option<egui::Pos2> {
         None
     }
+    pub fn placement() -> Option<WindowPlace> {
+        None
+    }
+    pub fn restore_placement(_saved: &WindowPlace) {}
+    pub fn restore_to_maximized() -> bool {
+        false
+    }
 }
 
-pub use win::{above_taskbar, claim_single_instance, hide, notify, round_corners, show, toggle};
+pub use win::{above_taskbar, claim_single_instance, hide, notify, placement, restore_placement, restore_to_maximized, round_corners, show, toggle};
 
 /// The program's icon: a green ring with a bright core, drawn rather than
 /// shipped, so the tray, the window and the executable all agree.
