@@ -262,6 +262,17 @@ impl App {
         }
     }
 
+    /// Keep the order after the device at `from` in the list as shown is
+    /// dropped before the one at `to`.
+    pub fn move_device(&mut self, snap: &Snapshot, from: usize, to: usize) {
+        let listed: Vec<String> = snap.devices.iter().map(|d| super::battery::key(snap, d)).collect();
+        let order = super::order::moved(&self.settings.device_order, &listed, from, to);
+        if order != self.settings.device_order {
+            self.settings.device_order = order;
+            self.save_settings();
+        }
+    }
+
     pub fn save_settings(&mut self) {
         self.settings.save();
         *self.rules.lock().unwrap() = self.settings.clone();
@@ -402,6 +413,13 @@ impl eframe::App for App {
         }
         let mut snap = self.shared.lock().unwrap().clone();
         snap.names = self.settings.device_names.clone();
+        // A screenshot shows the daemon's order, the same on every machine.
+        if self.capture.is_none() {
+            super::order::sort(&mut snap, &self.settings.device_order);
+        }
+        if egui::DragAndDrop::has_payload_of_type::<super::order::Dragged>(ctx) {
+            ctx.set_cursor_icon(egui::CursorIcon::Grabbing);
+        }
         self.sync(&snap);
         self.flush_pending(ctx);
         // Worked out in the tray too, where they are read and warned about.
@@ -496,6 +514,7 @@ impl App {
         let tools = 2.0 * 42.0 + 40.0;
         let bottom = 2.0 * 42.0 + 56.0 + if snap.synapse.is_empty() { 0.0 } else { 20.0 };
         let room = (ui.available_height() - tools - bottom - 24.0).max(52.0);
+        let mut dropped = None;
         egui::ScrollArea::vertical().id_salt("nav-devices").max_height(room).auto_shrink([false, true]).show(ui, |ui| {
             ui.spacing_mut().item_spacing.y = 2.0;
             if snap.devices.is_empty() {
@@ -507,13 +526,29 @@ impl App {
                     }));
                 });
             }
-            for device in &snap.devices {
+            for (index, device) in snap.devices.iter().enumerate() {
                 let selected = self.page == Page::Device && self.selected.as_deref() == Some(device.serial.as_str());
-                if self.nav_device(ui, device, snap, selected) {
+                let response = self.nav_device(ui, device, snap, selected);
+                if response.clicked() {
                     self.open_device(&device.serial.clone(), None);
+                }
+                // Dragged up or down the list to another place.
+                if response.drag_started() {
+                    response.dnd_set_drag_payload(super::order::Dragged(index));
+                }
+                let after = ui.ctx().pointer_interact_pos().is_some_and(|p| p.y > response.rect.center().y);
+                if response.dnd_hover_payload::<super::order::Dragged>().is_some() {
+                    let y = if after { response.rect.bottom() + 1.0 } else { response.rect.top() - 1.0 };
+                    ui.painter().hline(response.rect.x_range(), y, Stroke::new(2.0_f32, ACCENT));
+                }
+                if let Some(dragged) = response.dnd_release_payload::<super::order::Dragged>() {
+                    dropped = Some((dragged.0, index + usize::from(after)));
                 }
             }
         });
+        if let Some((from, to)) = dropped {
+            self.move_device(snap, from, to);
+        }
 
         ui.add_space(14.0);
         nav_section(ui, t("Tools"), "");
@@ -537,8 +572,8 @@ impl App {
         });
     }
 
-    fn nav_device(&mut self, ui: &mut egui::Ui, device: &Device, snap: &Snapshot, selected: bool) -> bool {
-        let (rect, response) = ui.allocate_exact_size(vec2(ui.available_width(), 48.0), Sense::click());
+    fn nav_device(&mut self, ui: &mut egui::Ui, device: &Device, snap: &Snapshot, selected: bool) -> egui::Response {
+        let (rect, response) = ui.allocate_exact_size(vec2(ui.available_width(), 48.0), Sense::click_and_drag());
         paint_nav_item(ui, rect, selected, response.hovered());
         let thumb = Rect::from_min_size(pos2(rect.left() + 10.0, rect.center().y - 15.0), vec2(38.0, 30.0));
         draw_picture(self, ui, device, thumb);
@@ -554,7 +589,7 @@ impl App {
         }
         let sub = widgets::galley_fit(ui, &line, theme::body(11.5), TEXT_FAINT, width);
         painter.galley(pos2(x, rect.center().y + 1.0), sub, TEXT_FAINT);
-        response.on_hover_cursor(egui::CursorIcon::PointingHand).on_hover_text(&device.name).clicked()
+        response.on_hover_cursor(egui::CursorIcon::PointingHand).on_hover_text(&device.name)
     }
 
     fn daemon_status(&mut self, ui: &mut egui::Ui, snap: &Snapshot) {

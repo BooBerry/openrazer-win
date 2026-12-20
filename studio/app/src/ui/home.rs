@@ -62,17 +62,21 @@ pub fn page(app: &mut App, ui: &mut egui::Ui, snap: &Snapshot) {
         let width = ui.available_width();
         let columns = ((width + gap) / (TILE_MIN + gap)).floor().clamp(1.0, 4.0) as usize;
         let tile = ((width - gap * (columns as f32 - 1.0)) / columns as f32).floor();
+        let mut dropped = None;
         for (r, line) in snap.devices.chunks(columns).enumerate() {
             ui.horizontal_top(|ui| {
                 ui.spacing_mut().item_spacing.x = gap;
-                for device in line {
+                for (c, device) in line.iter().enumerate() {
                     ui.allocate_ui_with_layout(vec2(tile, 0.0), egui::Layout::top_down(egui::Align::Min), |ui| {
                         ui.set_width(tile);
                         ui.spacing_mut().item_spacing.x = theme::SPACING;
-                        card(app, ui, device, snap, egui::Id::new(("home-row", r, columns)));
+                        dropped = card(app, ui, device, snap, egui::Id::new(("home-row", r, columns)), r * columns + c).or(dropped);
                     });
                 }
             });
+        }
+        if let Some((from, to)) = dropped {
+            app.move_device(snap, from, to);
         }
     });
 }
@@ -200,13 +204,15 @@ fn brightness_call(serial: &str, zone: &str, level: f32) -> Command {
     Command::Call { serial: serial.into(), method: "set_brightness".into(), args: vec![json!((level * 10.0).round() / 10.0)], zone: Some(zone.into()), then: Then::Nothing }
 }
 
-/// One device: its picture and state, and its quick settings.
-fn card(app: &mut App, ui: &mut egui::Ui, device: &Device, snap: &Snapshot, row: egui::Id) {
+/// One device: its picture and state, and its quick settings. It is dragged
+/// to another place by its name and kind; when one is dropped on it, where
+/// it came from and where it goes.
+fn card(app: &mut App, ui: &mut egui::Ui, device: &Device, snap: &Snapshot, row: egui::Id, index: usize) -> Option<(usize, usize)> {
     let detail = snap.details.get(&device.serial).cloned().unwrap_or_default();
     let caps = detail.caps.clone();
     let serial = device.serial.clone();
     let hovered = ui.rect_contains_pointer(ui.max_rect().intersect(egui::Rect::from_min_size(ui.cursor().min, vec2(ui.available_width(), STAGE_HEIGHT + 90.0))));
-    Frame::new()
+    let card = Frame::new()
         .fill(SURFACE)
         .stroke(Stroke::new(1.0_f32, if hovered { BORDER_HI } else { BORDER }))
         .corner_radius(CornerRadius::same(theme::RADIUS))
@@ -243,7 +249,7 @@ fn card(app: &mut App, ui: &mut egui::Ui, device: &Device, snap: &Snapshot, row:
             }
 
             // -- who it is ---------------------------------------------------------------
-            Frame::new().inner_margin(Margin { left: 16, right: 16, top: 12, bottom: 12 }).show(ui, |ui| {
+            let who = Frame::new().inner_margin(Margin { left: 16, right: 16, top: 12, bottom: 12 }).show(ui, |ui| {
                 ui.set_width(ui.available_width());
                 ui.spacing_mut().item_spacing.y = 4.0;
                 ui.horizontal(|ui| {
@@ -272,6 +278,13 @@ fn card(app: &mut App, ui: &mut egui::Ui, device: &Device, snap: &Snapshot, row:
                     });
                 });
             });
+            // The handle to drag the card by: the picture and the controls
+            // below take their own clicks and drags, the name only clicks.
+            let handle = ui.interact(who.response.rect, egui::Id::new(("home-card-drag", &serial)), Sense::drag());
+            if handle.drag_started() {
+                handle.dnd_set_drag_payload(super::order::Dragged(index));
+            }
+            handle.on_hover_cursor(egui::CursorIcon::Grab);
             widgets::divider(ui);
 
             // -- quick settings -------------------------------------------------------
@@ -303,6 +316,16 @@ fn card(app: &mut App, ui: &mut egui::Ui, device: &Device, snap: &Snapshot, row:
                 });
             });
         });
+    // Another card dropped on this one goes before it or after it, by the
+    // half it is over; a line in the gap shows which.
+    let target = ui.interact(card.response.rect, egui::Id::new(("home-card-drop", &serial)), Sense::hover());
+    let rect = target.rect;
+    let after = ui.ctx().pointer_interact_pos().is_some_and(|p| p.x > rect.center().x);
+    if target.dnd_hover_payload::<super::order::Dragged>().is_some() {
+        let x = if after { rect.right() + theme::GAP / 2.0 } else { rect.left() - theme::GAP / 2.0 };
+        ui.painter().with_clip_rect(ui.ctx().screen_rect()).vline(x, rect.y_range(), Stroke::new(2.0_f32, ACCENT));
+    }
+    target.dnd_release_payload::<super::order::Dragged>().map(|dragged| (dragged.0, index + usize::from(after)))
 }
 
 /// Effect, colour and brightness for the whole device, then DPI or game mode.

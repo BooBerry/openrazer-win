@@ -91,6 +91,9 @@ pub struct Settings {
     pub window: Option<WindowPlace>,
     /// How wide the navigation column was dragged to; none for its own width.
     pub nav_width: Option<f32>,
+    /// The order devices were dragged into, by the key the tray uses; empty
+    /// for the daemon's order.
+    pub device_order: Vec<String>,
 }
 
 impl Default for Settings {
@@ -123,6 +126,7 @@ impl Default for Settings {
             osd: false,
             window: None,
             nav_width: None,
+            device_order: Vec::new(),
         }
     }
 }

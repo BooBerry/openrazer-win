@@ -12,6 +12,7 @@ pub mod integrations;
 pub mod lighting;
 pub mod macros;
 pub mod onboard;
+pub mod order;
 pub mod osd;
 pub mod settings;
 pub mod setup;

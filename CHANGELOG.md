@@ -16,6 +16,10 @@ uses [semantic versioning](https://semver.org/).
   Studio shows it in the device list, on the device's page, in the tray and in
   on-screen hints. Leave it empty to go back to the model's name. A tray name
   set in *Settings* still wins in the tray.
+- **Put your devices in your own order.** Drag a device up or down the
+  left-hand column, or drag a card on Home by its name to another place; a
+  line shows where it will go. Studio remembers the order, and a device that
+  is unplugged keeps its place for when it is back.
 - **The device list can be made wider.** Drag the edge of the left-hand column
   so long device names fit; Studio remembers the width.
 - **Experimental: the Mouse Dock Pro as a mouse's receiver.** Switched on in
