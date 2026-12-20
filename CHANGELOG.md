@@ -12,6 +12,15 @@ uses [semantic versioning](https://semver.org/).
   whichever monitor it was on) and whether it was maximized are remembered and
   put back the next time Studio starts. If that monitor has been unplugged
   since, Windows moves the window onto one that is there.
+- **Experimental: the Mouse Dock Pro as a mouse's receiver.** Switched on in
+  *Settings › Experimental*, a mouse paired with a Mouse Dock Pro is listed on
+  its own and set up through the dock, with up to 8000 Hz on the Basilisk V3
+  Pro, Basilisk V3 Pro 35K, Cobra Pro and Cobra HyperSpeed. The dock's page
+  gets a *Paired mice* tab to pair and unpair mice. Ported from OpenRazer pull
+  requests #2817, #2937 and #3028, which are not merged upstream yet; tried on
+  the emulator only. The CLI has the same as `openrazer-win experimental` and
+  `openrazer-win dock`, and `openrazer-win-daemon --emulate` now includes an
+  emulated dock with a Basilisk V3 Pro paired to it.
 
 ### Fixed
 

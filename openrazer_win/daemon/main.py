@@ -35,8 +35,8 @@ def main(argv=None) -> int:
 
     backend = None
     if args.emulate:
-        from .demo import build_demo_backend
-        backend = build_demo_backend()
+        from .demo import EMULATED_DEVICES, build_demo_backend
+        backend = build_demo_backend(EMULATED_DEVICES)
 
     serve(backend=backend, host=args.host, port=args.port,
           enable_effects=not args.no_effects, enable_keys=not args.no_keys)

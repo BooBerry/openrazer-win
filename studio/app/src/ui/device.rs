@@ -9,7 +9,7 @@ use egui::{vec2, Align, CornerRadius, Frame, Layout, Margin, Rect, RichText, Sen
 use openrazer_studio_core::theme::{self, icon, ACCENT, BORDER, SURFACE_HI, TEXT, TEXT_DIM, TEXT_FAINT};
 use openrazer_studio_core::widgets::{self, Button, Group, IconButton};
 use openrazer_studio_core::{t, tf};
-use serde_json::json;
+use serde_json::{json, Value};
 
 const DPI_PRESETS: [i64; 8] = [400, 800, 1200, 1600, 3200, 6400, 12800, 25600];
 /// Below this width the panels of a tab stack instead of standing side by side.
@@ -24,6 +24,8 @@ pub enum Tab {
     Power,
     Profiles,
     Keys,
+    /// The mice a Mouse Dock Pro is paired with (experimental).
+    Dock,
     About,
 }
 
@@ -36,6 +38,7 @@ impl Tab {
             Tab::Power => t("Power"),
             Tab::Profiles => t("Profiles"),
             Tab::Keys => t("Keys"),
+            Tab::Dock => t("Paired mice"),
             Tab::About => t("About"),
         }
     }
@@ -47,6 +50,7 @@ impl Tab {
             "power" => Tab::Power,
             "profiles" => Tab::Profiles,
             "keys" => Tab::Keys,
+            "dock" => Tab::Dock,
             "about" => Tab::About,
             _ => Tab::Performance,
         }
@@ -75,6 +79,8 @@ pub struct DeviceUi {
     pub onboard_edit: Option<super::onboard::ButtonEdit>,
     /// The Buttons tab shows the Hypershift layer rather than the normal one.
     pub onboard_hypershift: bool,
+    /// The model chosen to pair with a Mouse Dock Pro, by product id.
+    pub dock_pick: Option<i64>,
 }
 
 /// The labels of the scroll wheel's modes, in the order the device numbers them.
@@ -286,6 +292,10 @@ fn tabs_for(device: &Device, snap: &Snapshot) -> Vec<Tab> {
     if onboard || detail.and_then(|d| d.macros.as_ref()).is_some_and(|m| m["keys"].as_array().is_some_and(|k| !k.is_empty())) {
         tabs.push(Tab::Keys);
     }
+    // Only while the experiment is switched on: off, the dock is a dock.
+    if caps.is_some_and(|c| c["mouse_dock"]["enabled"] == true) {
+        tabs.push(Tab::Dock);
+    }
     tabs.push(Tab::About);
     tabs
 }
@@ -324,6 +334,7 @@ pub fn page(app: &mut App, ui: &mut egui::Ui, snap: &Snapshot) {
                 }
                 super::macros::device_keys(app, ui, &device, snap);
             }
+            Tab::Dock => dock(app, ui, &device, snap),
             Tab::About => about(app, ui, &device, snap),
             Tab::Lighting => {}
         }
@@ -1032,6 +1043,79 @@ fn link_app_dialog(app: &mut App, ui: &mut egui::Ui) {
 
 // -- about --------------------------------------------------------------------------------------
 
+/// A Mouse Dock Pro's slots, and pairing a mouse with it (experimental:
+/// openrazer/openrazer#2817, #2937 and #3028).
+fn dock(app: &mut App, ui: &mut egui::Ui, device: &Device, snap: &Snapshot) {
+    let detail = snap.details.get(&device.serial);
+    let Some(caps) = detail.and_then(|d| d.caps.as_ref()) else { return };
+    let slots: Vec<Value> = detail.and_then(|d| d.dock_slots.as_ref()).and_then(Value::as_array).cloned().unwrap_or_default();
+    let pairable: Vec<(i64, String)> = caps["mouse_dock"]["pairable"]
+        .as_array()
+        .map(|list| list.iter().filter_map(|m| Some((m["pid"].as_i64()?, m["name"].as_str()?.to_string()))).collect())
+        .unwrap_or_default();
+    let mut command = None;
+    widgets::columns(ui, 0.55, TWO_COLUMNS, |ui, column| {
+        if column == 0 {
+            widgets::group(ui, t("Paired mice"), |g| {
+                g.intro(t("A mouse paired with the dock is listed on its own while the dock reaches it, and takes up to 8000 Hz where the model does."));
+                if slots.is_empty() {
+                    g.custom(|ui| ui.label(widgets::dim(t("The dock has not said yet."))));
+                }
+                for slot in &slots {
+                    let number = slot["slot"].as_i64().unwrap_or(0);
+                    let label = tf("Slot {}", &[&number]);
+                    let pid = slot["pid"].as_i64().unwrap_or(0);
+                    if slot["empty"] == true {
+                        g.value(&label, t("Empty"));
+                        continue;
+                    }
+                    let name = slot["name"].as_str().map_or_else(|| tf("Unknown mouse (1532:{})", &[&format!("{pid:04X}")]), str::to_string);
+                    let help = match (slot["available"] == true, slot["supported"] == true) {
+                        (_, false) => t("Studio cannot reach this model through the dock yet."),
+                        (true, true) => t("Connected: listed with your devices."),
+                        (false, true) => t("Not connected: switch the mouse on, or move it closer."),
+                    };
+                    g.row_wide(&label, help, 420.0, |ui| {
+                        ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+                            if ui.add(Button::secondary(t("Unpair")).icon(icon::CLOSE)).clicked() {
+                                command = Some(("unpair_mouse", pid));
+                            }
+                            ui.add(egui::Label::new(RichText::new(&name).color(TEXT_DIM)).truncate());
+                        });
+                    });
+                }
+                g.note(t("Only the first slot's mouse is reached through the dock."));
+            });
+        } else {
+            widgets::group(ui, t("Pair a mouse"), |g| {
+                let chosen = app.device_ui.dock_pick.filter(|pid| pairable.iter().any(|(p, _)| p == pid)).or_else(|| pairable.first().map(|(p, _)| *p));
+                let shown = pairable.iter().find(|(p, _)| Some(*p) == chosen).map_or("—", |(_, name)| name.as_str()).to_string();
+                g.field(t("Model"), t("The mouse to pair, as it is named on its own receiver."), |ui| {
+                    widgets::select(ui, ("dock-pick", &device.serial), shown, 260.0, |ui| {
+                        for (pid, name) in &pairable {
+                            if widgets::option(ui, Some(*pid) == chosen, name).clicked() {
+                                app.device_ui.dock_pick = Some(*pid);
+                            }
+                        }
+                    });
+                });
+                g.note(t("Put the mouse in pairing mode first. Pairing takes a few seconds; a mouse in another slot may be dropped."));
+                g.actions(|ui| {
+                    let ready = chosen.is_some() && !snap.busy;
+                    if ui.add_enabled(ready, Button::primary(t("Pair"))).clicked() {
+                        if let Some(pid) = chosen {
+                            command = Some(("pair_mouse", pid));
+                        }
+                    }
+                });
+            });
+        }
+    });
+    if let Some((method, pid)) = command {
+        app.send(Command::Call { serial: device.serial.clone(), method: method.into(), args: vec![json!(pid)], zone: None, then: Then::Dock });
+    }
+}
+
 fn about(app: &mut App, ui: &mut egui::Ui, device: &Device, snap: &Snapshot) {
     let caps = snap.details.get(&device.serial).and_then(|d| d.caps.clone()).unwrap_or_default();
     widgets::columns(ui, 0.55, TWO_COLUMNS, |ui, column| {
@@ -1070,7 +1154,9 @@ fn about(app: &mut App, ui: &mut egui::Ui, device: &Device, snap: &Snapshot) {
                 if let Some(dims) = caps["matrix_dimensions"].as_array().filter(|d| d.len() == 2) {
                     facts.push((t("LED matrix"), format!("{} × {}", dims[0], dims[1])));
                 }
-                if caps["transport"]["path"].as_str().is_some() {
+                if caps["docked"].is_object() {
+                    facts.push((t("Connected through"), "Mouse Dock Pro".to_string()));
+                } else if caps["transport"]["path"].as_str().is_some() {
                     facts.push((t("Connected through"), if caps["protocol"] == "razer-ble" { "Bluetooth LE" } else { "USB" }.to_string()));
                 }
                 if caps["transport"]["path"] == "libusb-win32" {

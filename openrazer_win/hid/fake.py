@@ -1054,6 +1054,86 @@ class FakeRazerDevice:
             response.set_arguments(6, bytes((len(chunk),)) + chunk)
 
 
+class FakeMouseDockPro(FakeRazerDevice):
+    """A Mouse Dock Pro, and the mouse it may be the receiver of.
+
+    It answers its slot query and pairing itself, and passes commands on the
+    relay's transaction id on to `mouse` -- a :class:`FakeRazerDevice` that is
+    not on the bus, as the real mouse is only reached over the radio -- or
+    times them out when no mouse is linked, as the real dock does (#2817).
+    """
+
+    #: Commands the dock answers itself, whatever their transaction id.
+    DOCK_COMMANDS = frozenset({(0x00, 0xBF), (0x00, 0x46), (0x00, 0x41), (0x00, 0x42),
+                               (0x00, 0x86), (0x00, 0xB9)})
+
+    def __init__(self, mouse: Optional[FakeRazerDevice] = None, serial: Optional[str] = None,
+                 interface: int = 0):
+        super().__init__(0x00A4, 'Razer Mouse Dock Pro', interface=interface, serial=serial)
+        #: The mouse in slot 1, and whether it is linked now.
+        self.mouse = mouse
+        self.paired_pid: Optional[int] = mouse.info.product_id if mouse is not None else None
+        self.linked = mouse is not None
+        #: Mice in pairing mode nearby, by product id, for `pair` to find.
+        self.nearby: dict = {}
+        #: Keepalives answered busy before a pairing completes.
+        self.keepalives_busy = 2
+        self._pairing: Optional[int] = None
+        self._busy_left = 0
+        #: Transaction ids the slot query and unpairing are answered on; on
+        #: any other the dock times out.
+        self.firmware_transaction_ids = {0x3F, 0xFF}
+        #: A mouse that has only the plain polling command (a Naga V2 Pro).
+        self.plain_polling_only = False
+        #: Every command relayed to the mouse.
+        self.relayed: list = []
+
+    def _respond(self, request: RazerReport) -> RazerReport:
+        key = (request.command_class, request.command_id)
+        if self.force_status or (key not in self.DOCK_COMMANDS and request.transaction_id != 0x1F):
+            return super()._respond(request)
+        response = RazerReport.unpack(request.pack())
+        response.status = Status.SUCCESSFUL
+        if key not in self.DOCK_COMMANDS:
+            return self._relay(request, response)
+        args = request.arguments
+        if key in ((0x00, 0xBF), (0x00, 0x42)) and \
+                request.transaction_id not in self.firmware_transaction_ids:
+            response.status = Status.TIMEOUT
+        elif key == (0x00, 0xBF):
+            pid = self.paired_pid if self.paired_pid is not None else 0xFFFF
+            response.set_arguments(0, (1, 1 if self.linked else 0, pid >> 8, pid & 0xFF))
+        elif key == (0x00, 0x41):
+            self._pairing = (args[1] << 8) | args[2]
+            self._busy_left = self.keepalives_busy
+        elif key == (0x00, 0x86):
+            if self._busy_left > 0:
+                self._busy_left -= 1
+                response.status = Status.BUSY
+            elif self._pairing in self.nearby:
+                self.mouse = self.nearby.pop(self._pairing)
+                self.paired_pid, self.linked, self._pairing = self._pairing, True, None
+        elif key == (0x00, 0x42):
+            if self.paired_pid == (args[0] << 8) | args[1]:
+                # Still about, and pairable again, as a mouse put back in pairing mode is.
+                if self.mouse is not None:
+                    self.nearby[self.paired_pid] = self.mouse
+                self.mouse, self.paired_pid, self.linked = None, None, False
+        return response
+
+    def _relay(self, request: RazerReport, response: RazerReport) -> RazerReport:
+        if self.mouse is None or not self.linked:
+            response.status = Status.TIMEOUT
+            return response
+        self.relayed.append(request)
+        if self.plain_polling_only and request.command_id in (0x40, 0xC0) \
+                and request.command_class == 0x00:
+            response.status = Status.NOT_SUPPORTED
+            return response
+        self.mouse.state.sent.append(request)
+        return self.mouse._respond(request)
+
+
 class FakeLibusb:
     """libusb-win32's ``libusb0.dll``, with its filter on the product ids in `filtered`.
 

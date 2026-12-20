@@ -88,6 +88,9 @@ pub struct Detail {
     /// `{ profiles, profile, buttons: [{id, name}], bindings: { normal: [..], hypershift: [..] }, macros }`,
     /// the bindings in the same order as the buttons, the macros by id as bindings spell it.
     pub onboard: Option<Value>,
+    /// A Mouse Dock Pro's slots, while the experiment is on:
+    /// `[{slot, available, pid, empty, name, supported}]`.
+    pub dock_slots: Option<Value>,
 }
 
 #[derive(Clone, Debug)]
@@ -135,6 +138,8 @@ pub struct Snapshot {
     /// Why the daemon refused the last change to the programs Snap Tap stays
     /// out of. The panel shows it under the box, where the name was typed.
     pub snaptap_deny_error: Option<String>,
+    /// The daemon's experiments, name -> on; null from a daemon without them.
+    pub experimental: Value,
 }
 
 pub enum Command {
@@ -176,6 +181,8 @@ pub enum Command {
     ForgetBattery(String),
     /// Change Snap Tap: whichever of `snaptap.set`'s parameters are given.
     SnapTap(Value),
+    /// Switch one of the daemon's experiments on or off.
+    Experimental { name: String, enabled: bool },
 }
 
 /// What to re-read after a call succeeds.
@@ -189,6 +196,8 @@ pub enum Then {
     Audio,
     /// The onboard profile on screen.
     Buttons,
+    /// A Mouse Dock Pro's slots, and the mice listed through it.
+    Dock,
 }
 
 pub type Shared = Arc<Mutex<Snapshot>>;
@@ -289,6 +298,7 @@ impl Worker {
         let effects = self.with(|c| c.call("effect.status", json!({}))).unwrap_or(Value::Null);
         let integrations = self.with(|c| c.call("integration.status", json!({}))).unwrap_or(Value::Null);
         let snaptap = self.with(|c| c.call("snaptap.status", json!({}))).unwrap_or(Value::Null);
+        let experimental = self.with(|c| c.call("experimental.status", json!({}))).unwrap_or(Value::Null);
         let devices: Vec<Device> = devices.as_array().map(|rows| rows.iter().map(parse_device).collect()).unwrap_or_default();
         let software = effects
             .get("active")
@@ -310,6 +320,7 @@ impl Worker {
             shared.software_options = software_options;
             shared.integrations = integrations;
             shared.snaptap = snaptap;
+            shared.experimental = experimental;
             let new = devices.iter().filter(|d| first || !shared.details.contains_key(&d.serial)).map(|d| d.serial.clone()).collect();
             shared.devices = devices;
             new
@@ -378,6 +389,7 @@ impl Worker {
         self.read_macros(serial, &caps);
         self.read_audio(serial);
         self.read_buttons(serial, &caps, None);
+        self.read_dock(serial, &caps);
         self.battery_at.insert(serial.to_string(), Instant::now());
     }
 
@@ -414,6 +426,18 @@ impl Worker {
         match read(self) {
             Ok(onboard) => self.update(serial, |d| d.onboard = Some(onboard)),
             Err(error) => self.toast(tf("Could not read the buttons: {}", &[&error]), true),
+        }
+    }
+
+    /// A Mouse Dock Pro's slots; nothing while the experiment is off.
+    fn read_dock(&mut self, serial: &str, caps: &Value) {
+        if caps["mouse_dock"]["enabled"] != true {
+            self.update(serial, |d| d.dock_slots = None);
+            return;
+        }
+        // A failed read keeps what was shown: the dock says nothing while it pairs.
+        if let Ok(slots) = self.with(|c| c.device(serial, "get_dock_slots", vec![], None)) {
+            self.update(serial, |d| d.dock_slots = Some(slots));
         }
     }
 
@@ -673,8 +697,13 @@ impl Worker {
                         (Then::Power, _) => self.read_power(&serial, true),
                         (Then::Keyboard, Some(caps)) => self.read_keyboard(&serial, &caps),
                         (Then::Audio, _) => self.read_audio(&serial),
+                        (Then::Dock, Some(caps)) => self.read_dock(&serial, &caps),
                         _ => {}
                     }
+                }
+                // A mouse paired or unpaired comes or goes from the list at once.
+                if then == Then::Dock {
+                    self.poll();
                 }
             }
             Command::Software { serial, effect, options } => {
@@ -695,6 +724,20 @@ impl Worker {
                 }
                 // The accent colour, just put on every device.
                 self.load_persistence();
+            }
+            Command::Experimental { name, enabled } => {
+                let result = self.with(|c| c.call("experimental.set", json!({ "name": name, "enabled": enabled })));
+                self.report(&result, None);
+                if let Ok(status) = result {
+                    self.shared.lock().unwrap().experimental = status;
+                }
+                // What a device can do may have changed with the switch: the
+                // dock's slots, the mice listed through it.
+                let serials: Vec<String> = self.shared.lock().unwrap().devices.iter().map(|d| d.serial.clone()).collect();
+                for serial in serials {
+                    self.load_device(&serial);
+                }
+                self.poll();
             }
             Command::ForgetBattery(key) => {
                 self.batteries.forget(&key);

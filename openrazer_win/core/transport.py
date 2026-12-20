@@ -238,9 +238,12 @@ class Transport:
         self.close()
 
     # -- transfers ---------------------------------------------------------
-    def send_payload(self, request: RazerReport,
-                     want_response: bool = True) -> Optional[RazerReport]:
+    def send_payload(self, request: RazerReport, want_response: bool = True,
+                     wait: Optional[float] = None) -> Optional[RazerReport]:
         """Send a report and read the reply, retrying like the kernel driver.
+
+        `wait` is how long to give the device before reading, when it is not
+        the device's own: a mouse asked through its dock answers over the radio.
 
         ``busy`` acknowledges receipt, not completion: a Huntsman may still
         echo the request's arguments until the final reply is ready. Poll that
@@ -260,7 +263,7 @@ class Transport:
                 try:
                     self.open()
                     self._handle.send_feature_report(b'\x00' + request.pack())
-                    time.sleep(self.wait)
+                    time.sleep(self.wait if wait is None else wait)
                     if not want_response:
                         return None
                     for poll in range(MAX_ATTEMPTS):

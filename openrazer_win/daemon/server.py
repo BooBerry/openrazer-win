@@ -30,6 +30,7 @@ from ..keys.osd import DPI_WRITES, OsdWatch
 from ..openrgb import PORT as OPENRGB_PORT
 from ..openrgb import OpenRGBBridge, OpenRGBServer
 from . import protocol
+from .experimental import ExperimentalSettings
 from .protocol import (
     DEVICE_ERROR, DEVICE_NOT_FOUND, INTERNAL_ERROR, INVALID_PARAMS, INVALID_REQUEST,
     METHOD_NOT_FOUND, NOT_SUPPORTED, UNAUTHORIZED, Endpoint, RpcError,
@@ -94,6 +95,8 @@ DEVICE_METHODS = {
     'get_keyswitch_optimization', 'set_keyswitch_optimization',
     # misc
     'get_device_mode', 'set_device_mode', 'restore', 'available_effects',
+    # the Mouse Dock Pro as a receiver (experimental)
+    'get_dock_slots', 'pair_mouse', 'unpair_mouse',
 }
 
 #: Calls that give a zone an effect of the device's own.  On the backlight, a
@@ -151,10 +154,16 @@ class DaemonService:
                  enable_keys: bool = False, keys=None, macros=None,
                  integrations: Optional[IntegrationSettings] = None,
                  chroma_port: int = CHROMA_PORT, snaptap=None,
-                 openrgb_port: Optional[int] = None):
+                 openrgb_port: Optional[int] = None,
+                 experimental: Optional[ExperimentalSettings] = None):
         self.persistence = persistence or Persistence()
         self.profiles = profiles if profiles is not None else ProfileStore()
-        self.manager = DeviceManager(backend=backend, persistence=self.persistence)
+        #: Experiments, switched on and off by the user and remembered.
+        self.experimental = experimental if experimental is not None else ExperimentalSettings(
+            os.path.join(os.path.dirname(self.persistence.path), 'experimental.json'))
+        self.manager = DeviceManager(
+            backend=backend, persistence=self.persistence,
+            dock_relay=lambda: self.experimental.enabled('mouse_dock_pro'))
         self.effects = (EffectEngine(self.manager, persistence=self.persistence)
                         if enable_effects else None)
         from ..keys import KeyService, MacroStore
@@ -536,6 +545,20 @@ class DaemonService:
                 self._stop_openrgb()
         return self.rpc_integration_status()
 
+    # -- experiments -----------------------------------------------------------
+    def rpc_experimental_status(self) -> dict:
+        return self.experimental.as_dict()
+
+    def rpc_experimental_set(self, name: str, enabled: bool) -> dict:
+        """Switch the experiment `name` on or off; what it adds or takes away
+        among the devices is found at once, not at the next scan."""
+        try:
+            self.experimental.set(name, bool(enabled))
+        except ValueError as error:
+            raise RpcError(INVALID_PARAMS, str(error)) from error
+        self.poll_hotplug()
+        return self.rpc_experimental_status()
+
     # -- Snap Tap ------------------------------------------------------------
     def rpc_snaptap_status(self) -> dict:
         return self.snaptap.status()
@@ -642,6 +665,9 @@ class DaemonService:
             if echoes:
                 # The mouse reports the DPI it was given, too: that is no button press.
                 self.osd.host_wrote(device.serial)
+        if method in ('pair_mouse', 'unpair_mouse'):
+            # The mouse comes or goes now, not at the next scan.
+            self.poll_hotplug()
         if method == 'get_dpi':
             # The DPI the mouse has now: a report that only repeats it, as
             # after a wake, is no button press.
@@ -1009,6 +1035,8 @@ class DaemonServer(socketserver.ThreadingTCPServer):
             'effect.status': service.rpc_effect_status,
             'integration.status': service.rpc_integration_status,
             'integration.set': service.rpc_integration_set,
+            'experimental.status': service.rpc_experimental_status,
+            'experimental.set': service.rpc_experimental_set,
             'snaptap.status': service.rpc_snaptap_status,
             'snaptap.set': service.rpc_snaptap_set,
             'profile.list': service.rpc_profile_list,

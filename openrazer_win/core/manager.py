@@ -4,13 +4,14 @@ from __future__ import annotations
 import logging
 import threading
 import time
-from typing import Optional
+from typing import Callable, Optional
 
 from ..devices.database import DeviceDatabase, DeviceInfo, get_database
 from ..devices.recipes import RecipeTable, get_recipes
 from ..hid import get_backend
 from .. import usbfilter
 from ..protocol import barracuda, blackshark, blackshark_v2pro, blackshark_v3x, razer_ble
+from ..protocol import mouse_dock_pro as dock_protocol
 from ..protocol.report import VENDOR_ID
 from .barracuda import BarracudaDevice
 from .blackshark import BlackSharkDevice
@@ -19,6 +20,7 @@ from .blackshark_v3x import BlackSharkV3XDevice
 from .deathadder35g import DeathAdder35GDevice
 from .device import RazerDevice
 from .kraken import KrakenDevice
+from .mouse_dock_pro import DockedMouse, MouseDockPro
 from .persistence import Persistence
 from .transport import (
     FeatureChannel, ReportChannel, Transport, TunnelChannel, select_barracuda_interface,
@@ -71,7 +73,7 @@ class DeviceManager:
                  recipes: Optional[RecipeTable] = None,
                  bluetooth: bool = True,
                  bluetooth_interval: float = BLUETOOTH_INTERVAL,
-                 libusb=None):
+                 libusb=None, dock_relay: Optional[Callable[[], bool]] = None):
         self.backend = backend if backend is not None else get_backend()
         #: libusb-win32, for `WINDOWS_UNREACHABLE` devices; looked for each scan if not given.
         self.libusb = libusb
@@ -95,6 +97,9 @@ class DeviceManager:
         self._unreachable: list = []
         #: Product ids already explained in the log, so a rescan says it once.
         self._explained: set = set()
+        #: Whether the experiment that reaches a mouse through its Mouse Dock
+        #: Pro is switched on; asked at each scan.
+        self.dock_relay: Callable[[], bool] = dock_relay or (lambda: False)
         #: LE address -> the classic address the device advertises with it.
         #: Learned once, kept: not every sweep hears the packet carrying it.
         self._identities: dict = {}
@@ -160,6 +165,11 @@ class DeviceManager:
                     self._devices[key] = device
                     logger.info('found %s (%04x:%04x)', meta.name, meta.vid, meta.pid)
 
+            for key in list(seen):
+                dock = self._devices.get(key)
+                if isinstance(dock, MouseDockPro):
+                    self._add_docked(key, dock, seen)
+
             swept = advertisers is not None
             if swept:
                 self._add_bluetooth(advertisers, seen)
@@ -196,6 +206,38 @@ class DeviceManager:
             logger.debug('%s is silent but connected; keeping it', device.name)
             return True
         return False
+
+    def _add_docked(self, dock_key: str, dock: MouseDockPro, seen: set) -> None:
+        """List the mouse in `dock`'s first slot, while it is linked.
+
+        Asking the slots takes no radio traffic, so it is done at each scan.
+        While the dock is pairing, or does not say, what is listed stays.
+        """
+        prefix = dock_key + '/'
+        listed = [key for key in self._devices if key.startswith(prefix)]
+        if not self.dock_relay():
+            return
+        if dock.pairing.is_set():
+            seen.update(listed)
+            return
+        try:
+            slot = dock.paired_mouse()
+        except Exception:  # noqa: BLE001 - asked again at the next scan
+            logger.debug('%s did not say what it is paired with', dock.name, exc_info=True)
+            seen.update(listed)
+            return
+        if slot is None or not slot.available or slot.pid not in dock_protocol.DOCKED_MICE:
+            return
+        meta = self.database.get(VENDOR_ID, slot.pid)
+        if meta is None:
+            return
+        key = '{0}{1:04x}'.format(prefix, slot.pid)
+        seen.add(key)
+        if key in self._devices:
+            return
+        device = DockedMouse(meta, dock, self.persistence, self.recipes)
+        self._devices[key] = device
+        logger.info('found %s through %s', device.name, dock.name)
 
     def _bluetooth_due(self, now: float) -> bool:
         if self._bluetooth_swept_at is None:
@@ -361,6 +403,9 @@ class DeviceManager:
         argb = next((i for i in infos if i.feature_length == 321), None)
         transport = Transport(self.backend, control,
                               wait_us=params.get('wait_us', 600), argb_info=argb)
+        if meta.pid == dock_protocol.DOCK_PID:
+            return MouseDockPro(meta, transport, self.persistence, self.recipes,
+                                enabled=lambda: self.dock_relay(), database=self.database)
         return RazerDevice(meta, transport, self.persistence, self.recipes)
 
     def _build_kraken(self, meta: DeviceInfo, infos: list) -> Optional[RazerDevice]:

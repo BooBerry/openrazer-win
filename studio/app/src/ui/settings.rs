@@ -147,7 +147,7 @@ fn section(app: &mut App, ui: &mut egui::Ui, snap: &Snapshot) {
                 Section::Notifications => notifications(app, ui),
                 Section::Daemon => daemon(app, ui, snap),
                 Section::Maintenance => maintenance(app, ui, snap),
-                Section::Experimental => experimental(app, ui),
+                Section::Experimental => experimental(app, ui, snap),
                 Section::About => about(app, ui),
             }
         });
@@ -478,7 +478,7 @@ fn run_setup(app: &mut App, installed: &install::Installed, action: &str) {
     }
 }
 
-fn experimental(app: &mut App, ui: &mut egui::Ui) {
+fn experimental(app: &mut App, ui: &mut egui::Ui, snap: &Snapshot) {
     let mut on = app.settings.osd;
     let (standing, state) = if on { (Standing::On, t("On")) } else { (Standing::Off, t("Off")) };
     let (flipped, ()) = widgets::switched_group(ui, t("DPI and profile on screen"), standing, state, Some(&mut on), |g| {
@@ -492,6 +492,27 @@ fn experimental(app: &mut App, ui: &mut egui::Ui) {
     if flipped {
         app.settings.osd = on;
         app.save_settings();
+    }
+    mouse_dock(app, ui, snap);
+}
+
+/// The Mouse Dock Pro as a mouse's receiver: the daemon's switch, kept by the daemon.
+fn mouse_dock(app: &mut App, ui: &mut egui::Ui, snap: &Snapshot) {
+    // A daemon from before the experiments has no switch to show.
+    let Some(mut on) = snap.experimental["mouse_dock_pro"].as_bool() else { return };
+    let (standing, state) = if on { (Standing::On, t("On")) } else { (Standing::Off, t("Off")) };
+    let (flipped, ()) = widgets::switched_group(ui, t("Mouse Dock Pro as a receiver"), standing, state, Some(&mut on), |g| {
+        g.intro(t("A mouse paired with a Mouse Dock Pro is listed on its own, its settings sent through the dock, with up to 8000 Hz on the models that take it. The dock's page gets a Paired mice tab to pair and unpair mice."));
+        g.note(t("Ported from changes to OpenRazer that are not merged yet. Without the switch, the dock is only lit, as before."));
+        g.warning(t("Tried on the emulator only so far: nobody has checked it on Windows with a real dock. If something goes wrong, switch it off."));
+        g.actions(|ui| {
+            for number in [3028, 2937, 2817] {
+                widgets::link_button(ui, &format!("OpenRazer #{number}"), &format!("https://github.com/openrazer/openrazer/pull/{number}"));
+            }
+        });
+    });
+    if flipped {
+        app.send(Command::Experimental { name: "mouse_dock_pro".into(), enabled: on });
     }
 }
 

@@ -70,6 +70,30 @@ Examples:
                                              on another port, when OpenRGB's own SDK
                                              server has 6742"""
 
+EXPERIMENTAL_HELP = """\
+Experiments are ported without the hardware to check them on, or checked on
+too little of it. Each is off until switched on.
+
+  mouse_dock_pro   the Mouse Dock Pro as a mouse's receiver: pairing, the
+                   paired mouse listed as a device, up to 8000 Hz on the mice
+                   that have it (upstream OpenRazer pull requests 2817, 2937
+                   and 3028, not yet merged there)
+
+Examples:
+  openrazer-win experimental                      what is on
+  openrazer-win experimental mouse_dock_pro on"""
+
+DOCK_HELP = """\
+Needs the experiment switched on:  openrazer-win experimental mouse_dock_pro on
+
+Examples:
+  openrazer-win dock                 what the dock is paired with
+  openrazer-win dock pair 00ab       pair a Basilisk V3 Pro: put it in pairing
+                                     mode first, then run this
+  openrazer-win dock unpair 00ab     forget it
+The product id is that of the mouse on its own receiver (openrazer-win
+supported shows them)."""
+
 SNAPTAP_HELP = """\
 Of two opposing keys, the one pressed last wins: the other is released for as
 long as it is overridden. Done on this PC, not in the keyboard, so it applies to
@@ -852,6 +876,86 @@ def cmd_integration(args) -> int:
         print(line)
         failed = failed or (openrgb['enabled'] and not openrgb.get('listening'))
     return 1 if failed else 0
+
+
+def cmd_experimental(args) -> int:
+    try:
+        client = RpcClient(timeout=10.0)
+    except DaemonUnavailable as error:
+        raise CliError('{0}\n\nExperiments need the daemon:  openrazer-win daemon start'.format(
+            error)) from error
+    try:
+        if args.name:
+            if args.state is None:
+                raise CliError('on or off?  openrazer-win experimental {0} on'.format(args.name))
+            status = client.call('experimental.set', name=args.name, enabled=args.state == 'on')
+        else:
+            status = client.call('experimental.status')
+    except RpcError as error:
+        if error.code == METHOD_NOT_FOUND:
+            _blame_old_daemon()
+        raise CliError(str(error)) from error
+    finally:
+        client.close()
+    if args.json:
+        print(json.dumps(status, indent=2))
+        return 0
+    for name, enabled in sorted(status.items()):
+        print('{0:<16} {1}'.format(name, _shown(enabled)))
+    return 0
+
+
+def _parse_pid(text: str) -> int:
+    try:
+        pid = int(text, 16)
+    except ValueError:
+        raise CliError('a product id is four hex digits, such as 00ab: not {0!r}'.format(
+            text)) from None
+    if not 0 < pid < 0xFFFF:
+        raise CliError('not a product id: {0!r}'.format(text))
+    return pid
+
+
+def cmd_dock(args) -> int:
+    try:
+        client = RpcClient(timeout=30.0)
+    except DaemonUnavailable as error:
+        raise CliError('{0}\n\nThe dock needs the daemon:  openrazer-win daemon start'.format(
+            error)) from error
+    try:
+        docks = [row for row in client.call('devices.list') if row['pid'] == 0x00A4]
+        if args.device:
+            docks = [row for row in docks if args.device.lower() in
+                     (row['serial'].lower(), row['name'].lower())]
+        if not docks:
+            raise CliError('no Mouse Dock Pro connected')
+        serial = docks[0]['serial']
+        if args.action in ('pair', 'unpair'):
+            if not args.pid:
+                raise CliError('which mouse?  openrazer-win dock {0} 00ab'.format(args.action))
+            method = 'pair_mouse' if args.action == 'pair' else 'unpair_mouse'
+            slots = client.call('device.call', serial=serial, method=method,
+                                args=[_parse_pid(args.pid)])
+        else:
+            slots = client.call('device.call', serial=serial, method='get_dock_slots')
+    except RpcError as error:
+        if error.code == METHOD_NOT_FOUND:
+            _blame_old_daemon()
+        raise CliError(str(error)) from error
+    finally:
+        client.close()
+    if args.json:
+        print(json.dumps(slots, indent=2))
+        return 0
+    for slot in slots:
+        if slot['empty']:
+            print('slot {0}   empty'.format(slot['slot']))
+            continue
+        state = 'linked' if slot['available'] else 'not linked'
+        name = slot['name'] or 'an unknown mouse'
+        note = '' if slot['supported'] else '   (not one the port reaches through the dock)'
+        print('slot {0}   {1:04x}  {2}, {3}{4}'.format(slot['slot'], slot['pid'], name, state, note))
+    return 0
 
 
 def _snaptap_changes(args, status: dict) -> dict:
@@ -1759,6 +1863,22 @@ def build_parser() -> argparse.ArgumentParser:
     integration.add_argument('--port', type=int,
                              help='for openrgb: the port to listen on (default 6742)')
     integration.add_argument('--json', action='store_true')
+
+    experimental = add('experimental', cmd_experimental,
+                       'switch experiments on and off: the Mouse Dock Pro as a receiver',
+                       formatter_class=argparse.RawDescriptionHelpFormatter,
+                       epilog=EXPERIMENTAL_HELP)
+    experimental.add_argument('name', nargs='?', choices=('mouse_dock_pro',))
+    experimental.add_argument('state', nargs='?', choices=('on', 'off'))
+    experimental.add_argument('--json', action='store_true')
+
+    dock = add('dock', cmd_dock, 'what a Mouse Dock Pro is paired with; pair and unpair '
+               '(experimental)', formatter_class=argparse.RawDescriptionHelpFormatter,
+               epilog=DOCK_HELP)
+    dock.add_argument('action', nargs='?', choices=('pair', 'unpair'))
+    dock.add_argument('pid', nargs='?', help='product id of the mouse, in hex')
+    dock.add_argument('--device', '-d', help='serial of the dock, if there are two')
+    dock.add_argument('--json', action='store_true')
 
     snaptap = add('snaptap', cmd_snaptap,
                   'of two opposing keys, the one pressed last wins; on every keyboard',

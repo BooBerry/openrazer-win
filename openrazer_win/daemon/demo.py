@@ -3,13 +3,19 @@ from __future__ import annotations
 
 from ..devices.database import get_database
 from ..devices.recipes import get_recipes
-from ..hid.fake import FakeHidBackend, FakeLibusb, FakeRazerDevice
+from ..hid.fake import FakeHidBackend, FakeLibusb, FakeMouseDockPro, FakeRazerDevice
 from ..protocol import barracuda, blackshark, blackshark_v2pro, blackshark_v3x
+from ..protocol import mouse_dock_pro
 
 #: Two keyboards, a mouse, a mousepad and a headset that has settings rather
 #: than lights -- enough to exercise every code path.  The Huntsman V2 Tenkeyless
 #: is here for keyswitch optimization, which the BlackWidow does not have.
 DEMO_DEVICES = (0x0203, 0x0078, 0x0C00, blackshark.PID_WIRELESS, 0x026B)
+
+#: What ``openrazer-win-daemon --emulate`` has: the above, and a Mouse Dock Pro
+#: with a Basilisk V3 Pro paired, to try the experiment that reaches a mouse
+#: through its dock without one.
+EMULATED_DEVICES = DEMO_DEVICES + (mouse_dock_pro.DOCK_PID,)
 
 
 def build_demo_backend(product_ids=DEMO_DEVICES, filtered=(), database=None,
@@ -26,6 +32,13 @@ def build_demo_backend(product_ids=DEMO_DEVICES, filtered=(), database=None,
         if meta is None:
             continue
         params = recipes.transport_params(meta.driver, meta.pid)
+        if pid == mouse_dock_pro.DOCK_PID:
+            # With a Basilisk V3 Pro paired, for the experiment that reaches it.
+            mouse = FakeRazerDevice(0x00AB, 'Razer Basilisk V3 Pro',
+                                    serial='DEMO{0:012d}'.format(index + 101))
+            backend.add(FakeMouseDockPro(mouse, serial='DEMO{0:012d}'.format(index + 1),
+                                         interface=params.get('index') or 0))
+            continue
         # A Kraken takes output reports on its own collection, on interface 3.
         kraken = pid in recipes.kraken_pids
         backend.add(FakeRazerDevice(
