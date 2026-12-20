@@ -377,13 +377,7 @@ fn header(app: &mut App, ui: &mut egui::Ui, device: &Device, snap: &Snapshot) {
             let (rect, response) = ui.allocate_exact_size(vec2(text_width, 30.0), Sense::hover());
             ui.painter().galley(egui::pos2(rect.left(), rect.center().y - name.size().y / 2.0), name, TEXT);
             response.on_hover_text(&device.name);
-            let link = match caps {
-                // A mouse reached through a Mouse Dock Pro: the dock is its connection.
-                Some(c) if c["docked"].is_object() => "Mouse Dock Pro",
-                Some(c) if c["protocol"] == "razer-ble" => "Bluetooth",
-                _ => "USB",
-            };
-            let mut facts = vec![kind_label(&device.kind).to_string(), link.to_string(), format!("1532:{:04X}", device.pid)];
+            let mut facts = vec![kind_label(&device.kind).to_string(), connection(caps).to_string(), format!("1532:{:04X}", device.pid)];
             if let Some(firmware) = &device.firmware {
                 facts.push(tf("Firmware {}", &[firmware]));
             }
@@ -1047,6 +1041,16 @@ fn link_app_dialog(app: &mut App, ui: &mut egui::Ui) {
 }
 
 // -- about --------------------------------------------------------------------------------------
+
+/// How the device is connected, in a word or two, from what it reports.
+pub fn connection(caps: Option<&Value>) -> &'static str {
+    match caps {
+        // A mouse reached through a Mouse Dock Pro: the dock is its connection.
+        Some(c) if c["docked"].is_object() => "Mouse Dock Pro",
+        Some(c) if c["protocol"] == "razer-ble" => "Bluetooth",
+        _ => "USB",
+    }
+}
 
 /// A Mouse Dock Pro's slots, and pairing a mouse with it (experimental:
 /// openrazer/openrazer#2817, #2937 and #3028).
