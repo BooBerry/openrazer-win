@@ -299,6 +299,7 @@ fn icon_style(app: &mut App, g: &mut widgets::Group) {
         Style::Ring => t("Ring"),
         Style::Device => t("Device and level bar"),
         Style::Tile => t("Tile"),
+        Style::Plate => t("Coloured number on a dark plate"),
     };
     let mut style = app.settings.tray_icon_style;
     g.row(t("Icon style"), t("How each device's charge is drawn in the tray."), |ui| {

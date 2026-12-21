@@ -919,6 +919,7 @@ pub const ZH: &[(&str, &str)] = &[
     ("Ring", "圆环"),
     ("Device and level bar", "设备和电量条"),
     ("Tile", "方块"),
+    ("Coloured number on a dark plate", "深色底板上的彩色数字"),
     ("Icon style", "图标样式"),
     ("How each device's charge is drawn in the tray.", "每个设备的电量在托盘中的显示方式。"),
     ("Standard", "标准"),

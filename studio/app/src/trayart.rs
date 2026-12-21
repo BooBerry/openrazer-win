@@ -34,10 +34,13 @@ pub enum Style {
     Device,
     /// The number on a rounded tile.
     Tile,
+    /// A bold number on a dark plate, coloured from red to green by the
+    /// level, as razer-taskbar draws it: readable on any taskbar.
+    Plate,
 }
 
 impl Style {
-    pub const ALL: [Style; 6] = [Style::Battery, Style::Digits, Style::Gauge, Style::Ring, Style::Device, Style::Tile];
+    pub const ALL: [Style; 7] = [Style::Battery, Style::Digits, Style::Gauge, Style::Ring, Style::Device, Style::Tile, Style::Plate];
 
     /// Whether the icon has a number in it, which the number size changes.
     pub fn has_number(self) -> bool {
@@ -238,8 +241,13 @@ impl Canvas {
 
     /// `text` in block digits, each pixel of a digit `sx` wide and `sy` high.
     fn number(&mut self, text: &str, left: usize, top: usize, (sx, sy): (usize, usize), gap: usize, colour: [u8; 4]) {
-        for (n, digit) in text.bytes().map(|b| usize::from(b - b'0')).enumerate() {
-            let x0 = left + n * (3 * sx + gap);
+        let mut x0 = left;
+        for digit in text.bytes().map(|b| usize::from(b - b'0')) {
+            if digit == 1 && narrow_one(text) {
+                self.rect(x0, top, sx, 5 * sy, colour);
+                x0 += sx + gap;
+                continue;
+            }
             for (row, bits) in DIGITS[digit].iter().enumerate() {
                 for column in 0..3 {
                     if bits & (0b100 >> column) != 0 {
@@ -247,6 +255,7 @@ impl Canvas {
                     }
                 }
             }
+            x0 += 3 * sx + gap;
         }
     }
 
@@ -262,16 +271,27 @@ impl Canvas {
     }
 }
 
+/// "100" draws its 1 as a single bar: three full digits are a pixel too
+/// wide for the inside of a 16-pixel battery.
+fn narrow_one(text: &str) -> bool {
+    text.len() == 3
+}
+
+/// How wide `text` is in digits `sx` wide with `gap` between them.
+fn text_width(text: &str, sx: usize, gap: usize) -> usize {
+    let columns: usize = text.bytes().map(|b| if b == b'1' && narrow_one(text) { 1 } else { 3 }).sum();
+    columns * sx + (text.len() - 1) * gap
+}
+
 /// The biggest digit pixels for `text` in a `w` by `h` box: the same both
 /// ways, or with `large` up to twice as tall as wide, for a number that fills
 /// a small icon.  With the gap between digits, and none if it does not fit.
 fn digit_scale(text: &str, w: usize, h: usize, large: bool) -> Option<((usize, usize), usize)> {
-    let n = text.len();
     let mut best: Option<((usize, usize), usize)> = None;
     for sx in 1usize..=8 {
         // Large digits sit closer together: there is little room across.
         let gap = if large { sx.div_ceil(2) } else { sx };
-        if n * 3 * sx + (n - 1) * gap > w {
+        if text_width(text, sx, gap) > w {
             break;
         }
         let tallest = if large { 2 * sx } else { sx };
@@ -290,7 +310,7 @@ fn digit_scale(text: &str, w: usize, h: usize, large: bool) -> Option<((usize, u
 /// The number centred in the box, as big as fits; false if it does not.
 fn centred_number(canvas: &mut Canvas, text: &str, (x, y, w, h): (usize, usize, usize, usize), large: bool, colour: [u8; 4]) -> bool {
     let Some(((sx, sy), gap)) = digit_scale(text, w, h, large) else { return false };
-    let width = text.len() * 3 * sx + (text.len() - 1) * gap;
+    let width = text_width(text, sx, gap);
     canvas.number(text, x + (w - width) / 2, y + (h - 5 * sy) / 2, (sx, sy), gap, colour);
     true
 }
@@ -308,6 +328,7 @@ pub fn battery_rgba(face: &Face, look: &Look) -> Vec<u8> {
         Style::Ring => ring(&mut canvas, &face, &colours),
         Style::Device => device(&mut canvas, &face, &colours),
         Style::Tile => tile(&mut canvas, &face, &colours),
+        Style::Plate => plate(&mut canvas, &face),
     }
     canvas.pixels
 }
@@ -417,19 +438,18 @@ fn ring(canvas: &mut Canvas, face: &Face, colours: &Ink) {
     let text = face.level.to_string();
     let room = inner - if face.large { 0.0 } else { 0.5 };
     let ink = if face.charge == Charge::Offline { colours.faint } else { colours.ink };
-    let n = text.len();
     let mut best: Option<((usize, usize), usize)> = None;
     for sx in 1usize..=8 {
         let gap = if face.large { sx.div_ceil(2) } else { sx };
         for sy in sx..=if face.large { 2 * sx } else { sx } {
-            let (w, h) = ((n * 3 * sx + (n - 1) * gap) as f32, (5 * sy) as f32);
+            let (w, h) = (text_width(&text, sx, gap) as f32, (5 * sy) as f32);
             if (w / 2.0).hypot(h / 2.0) <= room && best.is_none_or(|((bx, by), _)| sx * sy > bx * by) {
                 best = Some(((sx, sy), gap));
             }
         }
     }
     if let Some(((sx, sy), gap)) = best {
-        let (w, h) = (n * 3 * sx + (n - 1) * gap, 5 * sy);
+        let (w, h) = (text_width(&text, sx, gap), 5 * sy);
         canvas.number(&text, (canvas.size - w) / 2, (canvas.size - h) / 2, (sx, sy), gap, ink);
     }
 }
@@ -504,6 +524,41 @@ fn tile(canvas: &mut Canvas, face: &Face, colours: &Ink) {
     centred_number(canvas, &face.level.to_string(), (pad, pad, size - 2 * pad, size - 2 * pad), face.large, ink);
 }
 
+/// The colour of a plate's number: red, orange, yellow, lime, green, by the
+/// level in fifths; red too whenever the low-battery warning is due.
+fn level_colour(face: &Face) -> [u8; 4] {
+    if face.charge == Charge::Low {
+        return [255, 77, 77, 255];
+    }
+    match face.level {
+        0..=19 => [255, 77, 77, 255],
+        20..=39 => [255, 150, 50, 255],
+        40..=59 => [255, 214, 10, 255],
+        60..=79 => [180, 225, 40, 255],
+        _ => [80, 220, 60, 255],
+    }
+}
+
+/// A bold number on a dark plate that is the same on a light or a dark
+/// taskbar, so the colours stay bright; ringed in green while charging.
+fn plate(canvas: &mut Canvas, face: &Face) {
+    let s = canvas.size as f32;
+    let away = face.charge == Charge::Offline;
+    let body = [24, 27, 24, if away { 150 } else { 255 }];
+    let whole = (0.0, 0.0, s, s);
+    let radius = s * 0.18;
+    canvas.shape(body, |x, y| rounded_rect(x, y, whole, radius) <= 0.0);
+    if face.charge == Charge::Charging {
+        let line = (s / 16.0).max(1.0);
+        canvas.shape([80, 220, 60, 255], |x, y| (-line..=0.0).contains(&rounded_rect(x, y, whole, radius)));
+    }
+    let ink = if away { [150, 150, 150, 255] } else { level_colour(face) };
+    // A pixel's margin, two inside the green ring.
+    let pad = if face.charge == Charge::Charging { (s / 8.0).round().max(2.0) as usize } else { (s / 16.0).round().max(1.0) as usize };
+    let size = canvas.size;
+    centred_number(canvas, &face.level.to_string(), (pad, pad, size - 2 * pad, size - 2 * pad), face.large, ink);
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -564,13 +619,32 @@ mod tests {
     }
 
     #[test]
-    fn a_full_battery_has_no_room_for_its_number_at_the_smallest_size() {
-        let small = Look { size: 16, ..DARK };
-        let full = battery_rgba(&face(100, Charge::Normal), &small);
-        assert_eq!(full.len(), 16 * 16 * 4);
-        assert!((3..13).all(|y| (1..13).all(|x| pixel(&full, 16, x, y) != [255, 255, 255, 255])));
-        let big = battery_rgba(&face(100, Charge::Normal), &Look { size: 32, ..DARK });
-        assert!((8..24).any(|y| (3..26).any(|x| pixel(&big, 32, x, y) == [255, 255, 255, 255])));
+    fn a_full_battery_shows_100_at_every_size_with_a_narrow_one() {
+        for look in [DARK, LIGHT] {
+            for size in [16, 20, 24, 32] {
+                for (style, large) in [(Style::Battery, false), (Style::Battery, true), (Style::Ring, true), (Style::Tile, false), (Style::Plate, false)] {
+                    let low = battery_rgba(&Face { style, large, ..face(100, Charge::Low) }, &Look { size, ..look });
+                    let ink = if style == Style::Plate { [255, 77, 77, 255] } else if look.dark { [255, 90, 95, 255] } else { [205, 38, 44, 255] };
+                    let number = if matches!(style, Style::Ring | Style::Tile) { Ink::for_look(&look).on_low } else { ink };
+                    let number = if style == Style::Ring { Ink::for_look(&look).ink } else { number };
+                    assert!(rows_with(&low, size as usize, number) >= 5, "{style:?} large {large} at {size}, dark {}", look.dark);
+                }
+            }
+        }
+        assert_eq!(text_width("100", 1, 1), 9);
+        assert_eq!(text_width("11", 1, 1), 7);
+    }
+
+    #[test]
+    fn a_plate_colours_its_number_by_level_and_rings_itself_green_while_charging() {
+        let plate = |level, charge| battery_rgba(&Face { style: Style::Plate, ..face(level, charge) }, &Look { size: 16, ..LIGHT });
+        assert!(colours(&plate(85, Charge::Normal)).contains(&[80, 220, 60, 255]));
+        assert!(colours(&plate(50, Charge::Normal)).contains(&[255, 214, 10, 255]));
+        assert!(colours(&plate(30, Charge::Low)).contains(&[255, 77, 77, 255]));
+        assert_eq!(pixel(&plate(50, Charge::Normal), 16, 8, 0), [24, 27, 24, 255]);
+        assert_eq!(pixel(&plate(50, Charge::Charging), 16, 8, 0), [80, 220, 60, 255]);
+        // Bold: digits two pixels wide at 16 px.
+        assert!(rows_with(&plate(85, Charge::Normal), 16, [80, 220, 60, 255]) >= 10);
     }
 
     #[test]

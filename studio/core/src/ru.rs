@@ -941,6 +941,7 @@ pub const RU: &[(&str, &str)] = &[
     ("Ring", "Кольцо"),
     ("Device and level bar", "Устройство и полоса заряда"),
     ("Tile", "Плитка"),
+    ("Coloured number on a dark plate", "Цветное число на тёмной плашке"),
     ("Icon style", "Вид значка"),
     ("How each device's charge is drawn in the tray.", "Как заряд каждого устройства рисуется в трее."),
     ("Standard", "Обычный"),
