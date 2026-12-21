@@ -16,6 +16,15 @@ uses [semantic versioning](https://semver.org/).
   Studio shows it in the device list, on the device's page, in the tray and in
   on-screen hints. Leave it empty to go back to the model's name. A tray name
   set in *Settings* still wins in the tray.
+- **Battery icons that fit the taskbar.** A device's own tray icon (*Settings ›
+  Startup and tray › Battery icons*) is now a battery with its charge inside it,
+  drawn at the tray's exact size for your display scaling. It follows the
+  taskbar's light or dark theme and redraws within a few seconds when
+  Windows switches, including on a schedule or through an app such as Auto
+  Dark Mode, and while Studio is in the tray. Its fill is see-through, so
+  Mica's tint shows through it. On a taskbar painted red or green with the
+  accent colour, the low or charging colour turns lighter so it stays
+  visible.
 - **Put your devices in your own order.** Drag a device up or down the
   left-hand column, or drag a card on Home by its name to another place; a
   line shows where it will go. Studio remembers the order, and a device that

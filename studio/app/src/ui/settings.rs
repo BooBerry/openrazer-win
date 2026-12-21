@@ -240,7 +240,7 @@ fn tray(app: &mut App, ui: &mut egui::Ui, snap: &Snapshot) {
     widgets::group(ui, t("Batteries in the tray"), |g| {
         g.intro(t("What hovering over the tray icon and its menu show. Give a device a shorter name there, or leave it out."));
         let mut icons = app.settings.tray_battery_icons;
-        if g.toggle(t("Battery icons"), t("An icon of its own in the tray for each device shown here, with its charge as a number: red when low, green while charging, grey while it is away."), &mut icons) {
+        if g.toggle(t("Battery icons"), t("A battery in the tray for each device shown here, with its charge inside it: red when low, green while charging, dotted while it is away. It follows the taskbar's light or dark theme."), &mut icons) {
             app.settings.tray_battery_icons = icons;
             app.save_settings();
         }

@@ -793,7 +793,7 @@ pub const RU: &[(&str, &str)] = &[
     ("Tactile scrolls in steps you can feel. Free spin lets the wheel run on by itself.", "С щелчками колесо крутится ощутимыми шагами. При свободном вращении оно крутится дальше само."),
     ("Scroll acceleration", "Ускорение прокрутки"),
     ("Battery icons", "Значки заряда"),
-    ("An icon of its own in the tray for each device shown here, with its charge as a number: red when low, green while charging, grey while it is away.", "Отдельный значок в трее для каждого устройства из этого списка, с зарядом в процентах: красный при низком заряде, зелёный во время зарядки, серый, пока устройство не подключено."),
+    ("A battery in the tray for each device shown here, with its charge inside it: red when low, green while charging, dotted while it is away. It follows the taskbar's light or dark theme.", "Батарея в трее для каждого показанного здесь устройства, с зарядом внутри: красная при низком заряде, зелёная во время зарядки, пунктирная, пока устройство отключено. Она следует светлой или тёмной теме панели задач."),
     ("The receiver has stopped answering", "Приёмник перестал отвечать"),
     ("Unplug it and plug it back in. Some do this after hours with the headset switched off.", "Выньте его и вставьте снова. Некоторые приёмники так замолкают, если гарнитура несколько часов была выключена."),
     ("The headset could not be read", "Не удалось прочитать гарнитуру"),

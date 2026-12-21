@@ -771,7 +771,7 @@ pub const ZH: &[(&str, &str)] = &[
     ("Tactile scrolls in steps you can feel. Free spin lets the wheel run on by itself.", "段落感滚动时能感到一格一格的阻尼。无极滚动时滚轮会自己继续转下去。"),
     ("Scroll acceleration", "滚动加速"),
     ("Battery icons", "电量图标"),
-    ("An icon of its own in the tray for each device shown here, with its charge as a number: red when low, green while charging, grey while it is away.", "为这里列出的每台设备在托盘中单独显示一个图标，以数字显示电量：电量低时为红色，充电时为绿色，设备不在时为灰色。"),
+    ("A battery in the tray for each device shown here, with its charge inside it: red when low, green while charging, dotted while it is away. It follows the taskbar's light or dark theme.", "为此处显示的每个设备在托盘中显示一个电池，电量显示在其中：电量低时为红色，充电时为绿色，设备不在时为虚线。它会跟随任务栏的浅色或深色主题。"),
     ("The receiver has stopped answering", "接收器已停止响应"),
     ("Unplug it and plug it back in. Some do this after hours with the headset switched off.", "请拔下后重新插入。有些接收器在耳机关闭数小时后会这样。"),
     ("The headset could not be read", "无法读取耳机"),

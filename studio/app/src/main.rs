@@ -22,6 +22,7 @@ mod pysetup;
 mod report;
 mod settings;
 mod shell;
+mod taskbar;
 mod ui;
 mod updates;
 mod worker;
