@@ -79,6 +79,10 @@ pub struct Settings {
     /// Their number as big as the icon allows: the tray's icons are 16
     /// pixels at 100% scaling, whatever the screen.
     pub tray_icon_large: bool,
+    /// Their colour goes from red to green with the charge.
+    pub tray_icon_by_level: bool,
+    /// What they show at 100%.
+    pub tray_icon_full: crate::trayart::Full,
     pub low_battery_warning: bool,
     /// The charge, in percent, the warning comes at.
     pub low_battery_warn_at: u8,
@@ -124,6 +128,8 @@ impl Default for Settings {
             tray_battery_icons: false,
             tray_icon_style: crate::trayart::Style::default(),
             tray_icon_large: false,
+            tray_icon_by_level: false,
+            tray_icon_full: crate::trayart::Full::default(),
             low_battery_warning: true,
             low_battery_warn_at: 15,
             low_battery_rearm_at: 25,

@@ -16,12 +16,15 @@ uses [semantic versioning](https://semver.org/).
   Studio shows it in the device list, on the device's page, in the tray and in
   on-screen hints. Leave it empty to go back to the model's name. A tray name
   set in *Settings* still wins in the tray.
-- **Battery icons that fit the taskbar, in seven styles.** A device's own tray
-  icon (*Settings › Startup and tray › Battery icons*) now comes in seven
-  styles: a battery with the number inside it, the number only, a battery
-  gauge, a ring, the device with a level bar, a tile, or a bold number on a
-  dark plate coloured from red to green by the charge, like razer-taskbar's.
-  A full battery shows "100" at every size. A preview shows
+- **Battery icons that fit the taskbar, in twelve styles.** A device's own
+  tray icon (*Settings › Startup and tray › Battery icons*) now comes in
+  twelve styles: a battery with the number inside it, the number only, the
+  number over a level bar, a bold number on a dark plate (like
+  razer-taskbar's), a tile, a ring, a battery gauge, an upright battery, an
+  upright battery with four bars (also like razer-taskbar's), signal bars, a
+  pie, or the device with a level bar. *Colour by charge* paints them from
+  red to green as the charge goes up, and *At 100%* shows a full device as
+  the number, a tick or a full battery. A preview shows
   them on your taskbar. Windows makes tray icons 16 pixels at 100% scaling
   on any screen, so the number can be set to *Large* to fill more of the
   icon: up to three times as tall. Icons are drawn at the tray's exact size

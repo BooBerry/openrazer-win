@@ -437,7 +437,7 @@ impl eframe::App for App {
         // on every frame, which comes every two seconds or so even in the
         // tray, when the worker has polled the daemon.
         let batteries = super::battery::tray_icons(&self.settings, &snap);
-        let look = shell::IconLook { taskbar: crate::taskbar::look(), style: self.settings.tray_icon_style, large: self.settings.tray_icon_large };
+        let look = shell::IconLook::chosen(&self.settings);
         if batteries != self.tray_batteries || Some(look) != self.tray_look {
             set_tray_batteries(&batteries, look);
             self.tray_batteries = batteries;

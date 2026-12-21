@@ -291,7 +291,7 @@ fn tray(app: &mut App, ui: &mut egui::Ui, snap: &Snapshot) {
 /// The battery icons' style and number size, with a preview of them on the
 /// taskbar as it is now.
 fn icon_style(app: &mut App, g: &mut widgets::Group) {
-    use crate::trayart::Style;
+    use crate::trayart::{Full, Style};
     let name = |style: Style| match style {
         Style::Battery => t("Battery with number"),
         Style::Digits => t("Number only"),
@@ -300,6 +300,11 @@ fn icon_style(app: &mut App, g: &mut widgets::Group) {
         Style::Device => t("Device and level bar"),
         Style::Tile => t("Tile"),
         Style::Plate => t("Coloured number on a dark plate"),
+        Style::Bar => t("Number and level bar"),
+        Style::Upright => t("Upright battery"),
+        Style::Cells => t("Upright battery with bars"),
+        Style::Segments => t("Signal bars"),
+        Style::Pie => t("Pie"),
     };
     let mut style = app.settings.tray_icon_style;
     g.row(t("Icon style"), t("How each device's charge is drawn in the tray."), |ui| {
@@ -324,20 +329,36 @@ fn icon_style(app: &mut App, g: &mut widgets::Group) {
                 app.save_settings();
             }
         });
+        let mut full = app.settings.tray_icon_full;
+        let options = [(Full::Number, t("Number").to_string()), (Full::Tick, t("Tick").to_string()), (Full::Battery, t("Battery").to_string())];
+        g.row(t("At 100%"), t("What a fully charged device shows: 100 is three digits squeezed into the width of two, and small at 16 pixels."), |ui| {
+            if widgets::segmented(ui, &options, &mut full) {
+                app.settings.tray_icon_full = full;
+                app.save_settings();
+            }
+        });
     } else {
         g.note(t("This style has no number: hover over the icon for the charge."));
     }
-    let look = crate::shell::IconLook { taskbar: crate::taskbar::look(), style, large: app.settings.tray_icon_large };
-    g.row(t("Preview"), t("On your taskbar as it is now: 85%, low, charging, and a device that is away."), |ui| {
+    // The plate is coloured by charge already.
+    if style != Style::Plate {
+        let mut by_level = app.settings.tray_icon_by_level;
+        if g.toggle(t("Colour by charge"), t("Red, orange, yellow, lime and green as the charge goes up, instead of the taskbar's own text colour."), &mut by_level) {
+            app.settings.tray_icon_by_level = by_level;
+            app.save_settings();
+        }
+    }
+    let look = crate::shell::IconLook::chosen(&app.settings);
+    g.row(t("Preview"), t("On your taskbar as it is now: 85%, low, charging, a device that is away, and a full one."), |ui| {
         icon_preview(ui, look);
     });
 }
 
-/// Four icons in `look` on a strip of the taskbar's colour, each pixel shown
+/// Five icons in `look` on a strip of the taskbar's colour, each pixel shown
 /// as two, kept as a texture until the look changes.
 fn icon_preview(ui: &mut egui::Ui, look: crate::shell::IconLook) {
     use crate::trayart::{battery_rgba, Charge, Face, Kind};
-    let samples = [(85, Charge::Normal, Kind::Mouse), (12, Charge::Low, Kind::Headset), (60, Charge::Charging, Kind::Keyboard), (40, Charge::Offline, Kind::Mouse)];
+    let samples = [(85, Charge::Normal, Kind::Mouse), (12, Charge::Low, Kind::Headset), (60, Charge::Charging, Kind::Keyboard), (40, Charge::Offline, Kind::Mouse), (100, Charge::Normal, Kind::Keyboard)];
     let size = look.taskbar.size.clamp(16, 64) as usize;
     let (pad, gap) = (size / 2, size / 2);
     let (width, height) = (2 * pad + samples.len() * size + (samples.len() - 1) * gap, size + 2 * pad);
@@ -350,7 +371,7 @@ fn icon_preview(ui: &mut egui::Ui, look: crate::shell::IconLook) {
             let bg = if look.taskbar.dark { [32.0, 32.0, 32.0] } else { [243.0, 243.0, 243.0] };
             let mut pixels = vec![egui::Color32::from_rgb(bg[0] as u8, bg[1] as u8, bg[2] as u8); width * height];
             for (n, (level, charge, kind)) in samples.into_iter().enumerate() {
-                let icon = battery_rgba(&Face { level, charge, style: look.style, large: look.large, kind }, &look.taskbar);
+                let icon = battery_rgba(&Face { level, charge, style: look.style, large: look.large, kind, by_level: look.by_level, full: look.full }, &look.taskbar);
                 let left = pad + n * (size + gap);
                 for y in 0..size {
                     for x in 0..size {
