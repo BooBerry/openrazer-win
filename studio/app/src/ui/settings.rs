@@ -330,6 +330,7 @@ fn icon_style(app: &mut App, g: &mut widgets::Group) {
                 app.save_settings();
             }
         });
+        icon_font(app, g);
         let mut full = app.settings.tray_icon_full;
         let options = [(Full::Number, t("Number").to_string()), (Full::Tick, t("Tick").to_string()), (Full::Battery, t("Battery").to_string())];
         g.row(t("At 100%"), t("What a fully charged device shows: 100 is three digits squeezed into the width of two, and small at 16 pixels."), |ui| {
@@ -365,6 +366,57 @@ fn icon_style(app: &mut App, g: &mut widgets::Group) {
     });
 }
 
+/// The number's font: a preset, or any font installed on the computer.
+fn icon_font(app: &mut App, g: &mut widgets::Group) {
+    use crate::trayart::Font;
+    let name = |font: Font| match font {
+        Font::Pixel => t("Pixel digits"),
+        Font::Arial => t("Arial Bold, as in razer-taskbar"),
+        Font::SegoeUi => t("Segoe UI Bold"),
+        Font::Impact => t("Impact"),
+        Font::Custom => t("Custom font"),
+    };
+    let mut font = app.settings.tray_icon_font;
+    g.row(t("Font"), t("Pixel digits are the sharpest at 16 pixels; a font is smoother, as razer-taskbar draws its numbers."), |ui| {
+        widgets::select(ui, "tray-icon-font", name(font), 220.0, |ui| {
+            for option in Font::ALL.into_iter().filter(|f| f.installed()) {
+                if widgets::option(ui, option == font, name(option)).clicked() {
+                    font = option;
+                }
+            }
+        });
+    });
+    if font != app.settings.tray_icon_font {
+        app.settings.tray_icon_font = font;
+        app.save_settings();
+    }
+    if font != Font::Custom {
+        return;
+    }
+    let chosen = app.settings.tray_icon_custom_font.clone();
+    let fonts = crate::trayart::installed_fonts();
+    let shown = chosen.as_deref().and_then(|path| fonts.iter().find(|f| f.path == path)).map_or(t("Choose a font"), |f| f.name.as_str());
+    let mut picked = None;
+    g.row(t("Custom font"), t("Any font installed on this computer. Until one is chosen, the pixel digits are used."), |ui| {
+        widgets::select(ui, "tray-icon-custom-font", shown, 260.0, |ui| {
+            let id = egui::Id::new("tray-icon-font-filter");
+            let mut filter = ui.data(|d| d.get_temp::<String>(id)).unwrap_or_default();
+            ui.add(egui::TextEdit::singleline(&mut filter).hint_text(t("Search")).desired_width(f32::INFINITY));
+            ui.data_mut(|d| d.insert_temp(id, filter.clone()));
+            let filter = filter.to_lowercase();
+            for f in fonts.iter().filter(|f| filter.is_empty() || f.name.to_lowercase().contains(&filter)) {
+                if widgets::option(ui, chosen.as_deref() == Some(f.path.as_str()), &f.name).clicked() {
+                    picked = Some(f.path.clone());
+                }
+            }
+        });
+    });
+    if let Some(path) = picked {
+        app.settings.tray_icon_custom_font = Some(path);
+        app.save_settings();
+    }
+}
+
 /// Five icons in `look` on a strip of the taskbar's colour, each pixel shown
 /// as two, kept as a texture until the look changes.
 fn icon_preview(ui: &mut egui::Ui, look: crate::shell::IconLook) {
@@ -382,7 +434,7 @@ fn icon_preview(ui: &mut egui::Ui, look: crate::shell::IconLook) {
             let bg = if look.taskbar.dark { [32.0, 32.0, 32.0] } else { [243.0, 243.0, 243.0] };
             let mut pixels = vec![egui::Color32::from_rgb(bg[0] as u8, bg[1] as u8, bg[2] as u8); width * height];
             for (n, (level, charge, kind)) in samples.into_iter().enumerate() {
-                let icon = battery_rgba(&Face { level, charge, style: look.style, large: look.large, kind, by_level: look.by_level, full: look.full, backdrop: look.backdrop }, &look.taskbar);
+                let icon = battery_rgba(&Face { level, charge, style: look.style, large: look.large, kind, by_level: look.by_level, full: look.full, backdrop: look.backdrop, typeface: look.typeface }, &look.taskbar);
                 let left = pad + n * (size + gap);
                 for y in 0..size {
                     for x in 0..size {

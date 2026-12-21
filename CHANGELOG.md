@@ -25,8 +25,12 @@ uses [semantic versioning](https://semver.org/).
   upright battery with four bars (also like razer-taskbar's), signal bars, a
   pie, or the device with a level bar. *Colour by charge* paints them from
   red to green as the charge goes up, and *At 100%* shows a full device as
-  the number, a tick or a full battery. Digits keep two-pixel strokes with
-  a narrower middle, so even "100" fits large at 16 pixels. A preview shows
+  the number, a tick or a full battery. The number's *Font* is Studio's
+  pixel digits (the sharpest; their strokes stay two pixels thick with a
+  narrower middle, so even "100" fits large at 16 pixels), Arial Bold as in
+  razer-taskbar, Segoe UI Bold, Impact, or any font installed on the
+  computer under *Custom font*. Fonts are read from Windows's Fonts folders,
+  not shipped with Studio. A preview shows
   them on your taskbar. Windows makes tray icons 16 pixels at 100% scaling
   on any screen, so the number can be set to *Large* to fill more of the
   icon: up to three times as tall. Icons are drawn at the tray's exact size

@@ -91,6 +91,318 @@ pub enum Backdrop {
     Clear,
 }
 
+/// The font of an icon's number, as chosen in Settings: a few presets, or
+/// any font installed on the computer.  Apart from the pixel digits these
+/// are read from Windows's Fonts folders when first used; none is shipped
+/// with Studio.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Font {
+    /// Studio's own block digits: every edge on a pixel, the sharpest.
+    #[default]
+    Pixel,
+    /// Arial Bold, which razer-taskbar sets its numbers in.
+    Arial,
+    /// Windows's own.
+    SegoeUi,
+    /// Narrow and heavy: the tallest digits in the width of an icon.
+    Impact,
+    /// The font file chosen in Settings.
+    Custom,
+}
+
+impl Font {
+    pub const ALL: [Font; 5] = [Font::Pixel, Font::Arial, Font::SegoeUi, Font::Impact, Font::Custom];
+
+    /// A preset's file, Windows's first; on other systems a font drawn to
+    /// the same measurements, for working on Studio there.
+    fn files(self) -> &'static [&'static str] {
+        match self {
+            Font::Pixel | Font::Custom => &[],
+            Font::Arial => &["arialbd.ttf", "/usr/share/fonts/truetype/liberation/LiberationSans-Bold.ttf"],
+            Font::SegoeUi => &["segoeuib.ttf", "/usr/share/fonts/truetype/crosextra/Carlito-Bold.ttf"],
+            Font::Impact => &["impact.ttf", "/usr/share/fonts/truetype/dejavu/DejaVuSansCondensed-Bold.ttf"],
+        }
+    }
+
+    /// Where a preset's font is on this computer, if it is.  A bare file
+    /// name is in Windows's Fonts folder.
+    fn path(self) -> Option<std::path::PathBuf> {
+        let windows = std::env::var_os("WINDIR").map(|w| std::path::Path::new(&w).join("Fonts"));
+        self.files().iter().find_map(|file| {
+            let path = if file.starts_with('/') { std::path::PathBuf::from(file) } else { windows.as_ref()?.join(file) };
+            path.is_file().then_some(path)
+        })
+    }
+
+    /// Whether a preset can be drawn here: the pixel digits always can.
+    pub fn installed(self) -> bool {
+        match self {
+            Font::Pixel | Font::Custom => true,
+            _ => self.path().is_some(),
+        }
+    }
+
+    /// What the icons draw with: for [`Font::Custom`], the file `custom`.
+    pub fn typeface(self, custom: Option<&str>) -> Typeface {
+        let path = match self {
+            Font::Pixel => None,
+            Font::Custom => custom.map(std::path::PathBuf::from),
+            preset => preset.path(),
+        };
+        path.map_or(Typeface::PIXEL, Typeface::of)
+    }
+}
+
+/// The font an icon is drawn with: the pixel digits, or a font file known
+/// by a number, so that a look stays a small value that can be compared.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
+pub struct Typeface(Option<u64>);
+
+fn font_files() -> std::sync::MutexGuard<'static, std::collections::HashMap<u64, std::path::PathBuf>> {
+    use std::sync::{Mutex, OnceLock};
+    static FILES: OnceLock<Mutex<std::collections::HashMap<u64, std::path::PathBuf>>> = OnceLock::new();
+    FILES.get_or_init(Default::default).lock().unwrap_or_else(|e| e.into_inner())
+}
+
+impl Typeface {
+    pub const PIXEL: Typeface = Typeface(None);
+
+    fn of(path: std::path::PathBuf) -> Typeface {
+        use std::hash::{Hash, Hasher};
+        let mut hasher = std::collections::hash_map::DefaultHasher::new();
+        path.hash(&mut hasher);
+        let id = hasher.finish();
+        font_files().insert(id, path);
+        Typeface(Some(id))
+    }
+
+    fn path(self) -> Option<std::path::PathBuf> {
+        font_files().get(&self.0?).cloned()
+    }
+}
+
+/// A font installed on this computer, for the custom font list.
+#[derive(Clone, Debug)]
+pub struct Installed {
+    /// Its full name, as in Windows's Fonts settings: "Arial Bold".
+    pub name: String,
+    pub path: String,
+}
+
+/// Every font installed for everyone and for this user, by name; looked
+/// for once.  Only the start of each file is read, for its name.
+pub fn installed_fonts() -> &'static [Installed] {
+    use std::sync::OnceLock;
+    static FONTS: OnceLock<Vec<Installed>> = OnceLock::new();
+    FONTS.get_or_init(|| {
+        let mut folders: Vec<std::path::PathBuf> = Vec::new();
+        if let Some(windows) = std::env::var_os("WINDIR") {
+            folders.push(std::path::Path::new(&windows).join("Fonts"));
+        }
+        // Fonts installed by a user without administrator rights.
+        if let Some(local) = std::env::var_os("LOCALAPPDATA") {
+            folders.push(std::path::Path::new(&local).join("Microsoft").join("Windows").join("Fonts"));
+        }
+        if std::env::var_os("WINDIR").is_none() {
+            folders.push("/usr/share/fonts".into());
+        }
+        let mut fonts = Vec::new();
+        let mut pending = folders;
+        while let Some(folder) = pending.pop() {
+            let Ok(entries) = std::fs::read_dir(&folder) else { continue };
+            for entry in entries.flatten() {
+                let path = entry.path();
+                if path.is_dir() {
+                    pending.push(path);
+                    continue;
+                }
+                let extension = path.extension().and_then(|e| e.to_str()).map(str::to_ascii_lowercase);
+                if !matches!(extension.as_deref(), Some("ttf" | "otf" | "ttc")) {
+                    continue;
+                }
+                if let Some(name) = font_name(&path) {
+                    fonts.push(Installed { name, path: path.to_string_lossy().into_owned() });
+                }
+            }
+        }
+        fonts.sort_by_key(|f| f.name.to_lowercase());
+        fonts.dedup_by(|a, b| a.name == b.name);
+        fonts
+    })
+}
+
+/// The full name in a font file's name table (the first font of a
+/// collection): English for Windows if it has it, else any Unicode one.
+fn font_name(path: &std::path::Path) -> Option<String> {
+    use std::io::{Read, Seek, SeekFrom};
+    let mut file = std::fs::File::open(path).ok()?;
+    let mut read_at = |offset: u64, len: usize| -> Option<Vec<u8>> {
+        let mut bytes = vec![0; len];
+        file.seek(SeekFrom::Start(offset)).ok()?;
+        file.read_exact(&mut bytes).ok()?;
+        Some(bytes)
+    };
+    let u16_at = |b: &[u8], i: usize| -> Option<usize> { Some(usize::from(u16::from_be_bytes([*b.get(i)?, *b.get(i + 1)?]))) };
+    let u32_at = |b: &[u8], i: usize| -> Option<u64> { Some(u64::from(u32::from_be_bytes([*b.get(i)?, *b.get(i + 1)?, *b.get(i + 2)?, *b.get(i + 3)?]))) };
+    let mut start = 0;
+    let head = read_at(0, 12)?;
+    if &head[0..4] == b"ttcf" {
+        start = u32_at(&read_at(12, 4)?, 0)?;
+    }
+    let tables = u16_at(&read_at(start + 4, 2)?, 0)?;
+    let directory = read_at(start + 12, tables * 16)?;
+    let entry = (0..tables).map(|i| i * 16).find(|&i| &directory[i..i + 4] == b"name")?;
+    let (offset, length) = (u32_at(&directory, entry + 8)?, u32_at(&directory, entry + 12)? as usize);
+    let table = read_at(offset, length.min(1 << 20))?;
+    let (count, strings) = (u16_at(&table, 2)?, u16_at(&table, 4)?);
+    let mut best: Option<(u8, String)> = None;
+    for i in 0..count {
+        let r = 6 + i * 12;
+        let (platform, encoding, language, name_id) = (u16_at(&table, r)?, u16_at(&table, r + 2)?, u16_at(&table, r + 4)?, u16_at(&table, r + 6)?);
+        if name_id != 4 || !(platform == 0 || (platform == 3 && matches!(encoding, 1 | 10))) {
+            continue;
+        }
+        let (len, at) = (u16_at(&table, r + 8)?, strings + u16_at(&table, r + 10)?);
+        let raw = table.get(at..at + len)?;
+        let units: Vec<u16> = raw.chunks_exact(2).map(|c| u16::from_be_bytes([c[0], c[1]])).collect();
+        let rank = if platform == 3 && language == 0x409 { 0 } else { 1 };
+        if best.as_ref().is_none_or(|(b, _)| rank < *b) {
+            best = Some((rank, String::from_utf16_lossy(&units)));
+        }
+    }
+    best.map(|(_, name)| name).filter(|n| !n.trim().is_empty())
+}
+
+/// A number set in a font: how much of each pixel its ink covers, cropped
+/// to the ink, at a size far above an icon's so that shrinking it smooths
+/// its edges.
+struct Set {
+    w: usize,
+    h: usize,
+    cover: Vec<f32>,
+}
+
+/// The size numbers are set at before they are shrunk to an icon.
+const SET_SIZE: f32 = 96.0;
+
+/// `text` set in `typeface`, kept: icons are drawn again every time a level
+/// changes, and the numbers are few.  None if the font cannot be read.
+fn set_in(typeface: Typeface, text: &str) -> Option<std::sync::Arc<Set>> {
+    typeface.0?;
+    use egui::epaint::text::{FontData, FontDefinitions, FontFamily, Fonts};
+    use std::collections::HashMap;
+    use std::sync::{Arc, Mutex, OnceLock};
+    type Cache = (HashMap<Typeface, Option<Fonts>>, HashMap<(Typeface, String), Option<Arc<Set>>>);
+    static CACHE: OnceLock<Mutex<Cache>> = OnceLock::new();
+    let mut cache = CACHE.get_or_init(Default::default).lock().unwrap_or_else(|e| e.into_inner());
+    let (fonts, sets) = &mut *cache;
+    if let Some(set) = sets.get(&(typeface, text.to_string())) {
+        return set.clone();
+    }
+    let fonts = fonts
+        .entry(typeface)
+        .or_insert_with(|| {
+            // A file that is no font is left to the pixel digits.
+            let bytes = std::fs::read(typeface.path()?).ok()?;
+            font_ok(&bytes)?;
+            let mut definitions = FontDefinitions::empty();
+            definitions.font_data.insert("face".into(), Arc::new(FontData::from_owned(bytes)));
+            definitions.families.insert(FontFamily::Proportional, vec!["face".into()]);
+            Some(Fonts::new(1.0, 2048, definitions))
+        })
+        .clone();
+    let set = fonts.and_then(|fonts| {
+        let galley = fonts.layout_no_wrap(text.to_string(), egui::FontId::proportional(SET_SIZE), egui::Color32::WHITE);
+        let atlas = fonts.image();
+        // Each glyph's ink, where it sits: then cropped to all of them.
+        let glyphs: Vec<_> = galley.rows.iter().flat_map(|row| row.glyphs.iter()).filter(|g| !g.uv_rect.is_nothing()).collect();
+        let left = glyphs.iter().map(|g| g.pos.x + g.uv_rect.offset.x).fold(f32::MAX, f32::min);
+        let top = glyphs.iter().map(|g| g.pos.y + g.uv_rect.offset.y).fold(f32::MAX, f32::min);
+        let right = glyphs.iter().map(|g| g.pos.x + g.uv_rect.offset.x + g.uv_rect.size.x).fold(f32::MIN, f32::max);
+        let bottom = glyphs.iter().map(|g| g.pos.y + g.uv_rect.offset.y + g.uv_rect.size.y).fold(f32::MIN, f32::max);
+        if glyphs.is_empty() || right <= left || bottom <= top {
+            return None;
+        }
+        let (w, h) = ((right - left).ceil() as usize + 1, (bottom - top).ceil() as usize + 1);
+        let mut cover = vec![0.0f32; w * h];
+        for g in glyphs {
+            let (x0, y0) = ((g.pos.x + g.uv_rect.offset.x - left).round() as usize, (g.pos.y + g.uv_rect.offset.y - top).round() as usize);
+            let [u0, v0] = g.uv_rect.min.map(usize::from);
+            let [u1, v1] = g.uv_rect.max.map(usize::from);
+            for v in v0..v1 {
+                for u in u0..u1 {
+                    let (x, y) = (x0 + u - u0, y0 + v - v0);
+                    if x < w && y < h {
+                        let c = &mut cover[y * w + x];
+                        *c = c.max(atlas.pixels[v * atlas.size[0] + u]);
+                    }
+                }
+            }
+        }
+        Some(Arc::new(Set { w, h, cover }))
+    });
+    sets.insert((typeface, text.to_string()), set.clone());
+    set
+}
+
+/// Whether `bytes` look like a font egui can read: a font file's tag, and
+/// the tables it cannot do without.  egui stops the program on a font it
+/// cannot read, and Studio is built to abort on that, not to recover.
+fn font_ok(bytes: &[u8]) -> Option<()> {
+    let u16_at = |i: usize| -> Option<usize> { Some(usize::from(u16::from_be_bytes([*bytes.get(i)?, *bytes.get(i + 1)?]))) };
+    let u32_at = |i: usize| -> Option<usize> { Some(u32::from_be_bytes([*bytes.get(i)?, *bytes.get(i + 1)?, *bytes.get(i + 2)?, *bytes.get(i + 3)?]) as usize) };
+    let start = if bytes.get(0..4)? == b"ttcf" { u32_at(12)? } else { 0 };
+    let tag = bytes.get(start..start + 4)?;
+    if !(tag == [0, 1, 0, 0] || tag == b"OTTO" || tag == b"true") {
+        return None;
+    }
+    let tables = u16_at(start + 4)?;
+    let has = |name: &[u8]| {
+        (0..tables).any(|i| {
+            let entry = start + 12 + i * 16;
+            bytes.get(entry..entry + 4) == Some(name) && u32_at(entry + 8).zip(u32_at(entry + 12)).is_some_and(|(at, len)| at.checked_add(len).is_some_and(|end| end <= bytes.len()))
+        })
+    };
+    (has(b"head") && has(b"hhea") && has(b"maxp") && has(b"cmap") && (has(b"glyf") || has(b"CFF ") || has(b"CFF2"))).then_some(())
+}
+
+/// `text` in the canvas's typeface, as big as fits in the box and centred;
+/// with `large`, stretched up to half as tall again where the box has room
+/// above and below.  False if the font is not there.
+fn set_number(canvas: &mut Canvas, text: &str, (x, y, w, h): (usize, usize, usize, usize), large: bool, colour: [u8; 4]) -> bool {
+    let Some(set) = set_in(canvas.typeface, text) else { return false };
+    let scale = (w as f32 / set.w as f32).min(h as f32 / set.h as f32);
+    let tw = ((set.w as f32 * scale).round() as usize).clamp(1, w);
+    let mut th = ((set.h as f32 * scale).round() as usize).clamp(1, h);
+    if large {
+        th = ((th as f32 * 1.5).round() as usize).min(h);
+    }
+    let (left, top) = (x + (w - tw) / 2, y + (h - th) / 2);
+    // Each icon pixel the average of the set's pixels under it.
+    let (fx, fy) = (set.w as f32 / tw as f32, set.h as f32 / th as f32);
+    for ty in 0..th {
+        for tx in 0..tw {
+            let (sx0, sx1) = ((tx as f32 * fx) as usize, (((tx + 1) as f32 * fx).ceil() as usize).min(set.w));
+            let (sy0, sy1) = ((ty as f32 * fy) as usize, (((ty + 1) as f32 * fy).ceil() as usize).min(set.h));
+            let mut sum = 0.0;
+            for sy in sy0..sy1 {
+                for sx in sx0..sx1 {
+                    sum += set.cover[sy * set.w + sx];
+                }
+            }
+            let area = ((sx1 - sx0) * (sy1 - sy0)).max(1) as f32;
+            // A little more contrast than the plain average: at ten pixels
+            // tall, soft edges read as blur.
+            let c = ((sum / area - 0.5) * 1.3 + 0.5).clamp(0.0, 1.0);
+            if c > 0.0 {
+                canvas.blend(left + tx, top + ty, with_alpha(colour, c));
+            }
+        }
+    }
+    true
+}
+
 /// What a full battery shows in place of "100", which at 16 pixels is three
 /// digits squeezed into the width of two: chosen in Settings.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
@@ -143,6 +455,8 @@ pub struct Face {
     pub full: Full,
     /// What the plate styles are drawn on.
     pub backdrop: Backdrop,
+    /// What the number is set in.
+    pub typeface: Typeface,
 }
 
 /// The colours of an icon on one taskbar, RGBA.
@@ -283,11 +597,12 @@ const BOLT: [u8; 8] = [0b00110, 0b01100, 0b11000, 0b11111, 0b00110, 0b01100, 0b1
 struct Canvas {
     size: usize,
     pixels: Vec<u8>,
+    typeface: Typeface,
 }
 
 impl Canvas {
     fn new(size: usize) -> Canvas {
-        Canvas { size, pixels: vec![0; size * size * 4] }
+        Canvas { size, pixels: vec![0; size * size * 4], typeface: Typeface::PIXEL }
     }
 
     fn put(&mut self, x: usize, y: usize, colour: [u8; 4]) {
@@ -437,6 +752,9 @@ fn centred_number(canvas: &mut Canvas, text: &str, (x, y, w, h): (usize, usize, 
         full_battery(canvas, (x, y, w, h), colour);
         return true;
     }
+    if canvas.typeface != Typeface::PIXEL && set_number(canvas, text, (x, y, w, h), large, colour) {
+        return true;
+    }
     let Some(((sx, sy), gap)) = digit_scale(text, w, h, large) else { return false };
     let width = text_width(text, sx, gap);
     canvas.number(text, x + (w - width) / 2, y + (h - 5 * sy) / 2, (sx, sy), gap, colour);
@@ -480,6 +798,7 @@ pub fn battery_rgba(face: &Face, look: &Look) -> Vec<u8> {
     let size = look.size.clamp(16, 64) as usize;
     let colours = Ink::for_look(look, face.by_level);
     let mut canvas = Canvas::new(size);
+    canvas.typeface = face.typeface;
     let face = Face { level: face.level.min(100), ..*face };
     match face.style {
         Style::Battery => battery(&mut canvas, &face, &colours),
@@ -615,6 +934,15 @@ fn ring(canvas: &mut Canvas, face: &Face, colours: &Ink) {
         let at = (canvas.size - side) / 2;
         tick(canvas, (at, at, side, side), ink);
         return;
+    }
+    if canvas.typeface != Typeface::PIXEL && text != FULL {
+        // A box whose corners touch the inside of the ring, wider than tall
+        // as numbers are.
+        let (w, h) = ((room * 1.7) as usize, (room * 1.05) as usize);
+        let at = ((canvas.size - w) / 2, (canvas.size - h) / 2);
+        if set_number(canvas, &text, (at.0, at.1, w, h), face.large, ink) {
+            return;
+        }
     }
     if text == FULL {
         // The widest battery inside the ring, 0.6 as tall as wide.
@@ -932,7 +1260,7 @@ mod tests {
     const LIGHT: Look = Look { dark: false, accent: None, size: 24 };
 
     fn face(level: u8, charge: Charge) -> Face {
-        Face { level, charge, style: Style::Battery, large: false, kind: Kind::Mouse, by_level: false, full: Full::Number, backdrop: Backdrop::Dark }
+        Face { level, charge, style: Style::Battery, large: false, kind: Kind::Mouse, by_level: false, full: Full::Number, backdrop: Backdrop::Dark, typeface: Typeface::PIXEL }
     }
 
     fn pixel(pixels: &[u8], size: usize, x: usize, y: usize) -> [u8; 4] {
@@ -1051,11 +1379,11 @@ mod tests {
                 for style in Style::ALL {
                     for charge in [Charge::Normal, Charge::Low, Charge::Charging, Charge::Offline] {
                         for kind in [Kind::Mouse, Kind::Keyboard, Kind::Headset, Kind::Other] {
-                            let pixels = battery_rgba(&Face { level: 100, charge, style, large: true, kind, by_level: true, full: Full::Battery, backdrop: Backdrop::Clear }, &look);
+                            let pixels = battery_rgba(&Face { level: 100, charge, style, large: true, kind, by_level: true, full: Full::Battery, backdrop: Backdrop::Clear, typeface: Font::Arial.typeface(None) }, &look);
                             assert!(pixels.chunks(4).any(|p| p[3] > 0), "{style:?} {charge:?} at {size} with options");
-                            let pixels = battery_rgba(&Face { level: 100, charge, style, large: false, kind, by_level: false, full: Full::Tick, backdrop: Backdrop::Light }, &look);
+                            let pixels = battery_rgba(&Face { level: 100, charge, style, large: false, kind, by_level: false, full: Full::Tick, backdrop: Backdrop::Light, typeface: Font::Impact.typeface(None) }, &look);
                             assert!(pixels.chunks(4).any(|p| p[3] > 0), "{style:?} {charge:?} at {size} with a tick");
-                            let pixels = battery_rgba(&Face { level: 3, charge, style, large: false, kind, by_level: false, full: Full::Number, backdrop: Backdrop::Dark }, &look);
+                            let pixels = battery_rgba(&Face { level: 3, charge, style, large: false, kind, by_level: false, full: Full::Number, backdrop: Backdrop::Dark, typeface: Typeface::PIXEL }, &look);
                             assert_eq!(pixels.len(), size as usize * size as usize * 4);
                             assert!(pixels.chunks(4).any(|p| p[3] > 0), "{style:?} {charge:?} at {size}");
                         }
@@ -1098,6 +1426,47 @@ mod tests {
         // The outline follows the level, like the number.
         let half = battery_rgba(&Face { style: Style::BatteryPlate, ..face(50, Charge::Normal) }, &Look { size: 16, ..DARK });
         assert_eq!(pixel(&half, 16, 7, 0), [255, 214, 10, 255]);
+    }
+
+    #[test]
+    fn a_font_draws_the_number_smoothly_or_leaves_it_to_the_pixel_digits() {
+        let small = Look { size: 16, ..DARK };
+        let pixel = battery_rgba(&Face { style: Style::Digits, ..face(85, Charge::Normal) }, &small);
+        for font in [Font::Arial, Font::SegoeUi, Font::Impact] {
+            let typeface = font.typeface(None);
+            let set = battery_rgba(&Face { style: Style::Digits, typeface, ..face(85, Charge::Normal) }, &small);
+            if !font.installed() {
+                // Not on this computer: the pixel digits instead.
+                assert_eq!(set, pixel, "{typeface:?}");
+                continue;
+            }
+            assert_ne!(set, pixel, "{typeface:?}");
+            // Smooth: partly covered pixels along its edges.
+            assert!(set.chunks(4).any(|p| p[3] > 0 && p[3] < 255), "{typeface:?}");
+            // Large is taller.
+            let large = battery_rgba(&Face { style: Style::Digits, typeface, large: true, ..face(85, Charge::Normal) }, &small);
+            let rows = |px: &[u8]| (0..16).filter(|&y| (0..16).any(|x| px[(y * 16 + x) * 4 + 3] > 128)).count();
+            assert!(rows(&large) > rows(&set), "{typeface:?}");
+        }
+        assert!(Font::Pixel.installed());
+        // A file that is no font: the pixel digits.
+        let junk = std::env::temp_dir().join("openrazer-studio-not-a-font.ttf");
+        std::fs::write(&junk, b"not a font at all").unwrap();
+        let typeface = Font::Custom.typeface(junk.to_str());
+        assert_eq!(battery_rgba(&Face { style: Style::Digits, typeface, ..face(85, Charge::Normal) }, &small), pixel);
+        std::fs::remove_file(junk).ok();
+        // No custom font chosen: the pixel digits.
+        assert_eq!(Font::Custom.typeface(None), Typeface::PIXEL);
+    }
+
+    #[test]
+    fn installed_fonts_have_their_names() {
+        // On Windows, or a system with fonts under /usr/share/fonts.
+        let fonts = installed_fonts();
+        if Font::Arial.installed() {
+            assert!(fonts.iter().any(|f| f.name.contains("Bold")), "{} fonts", fonts.len());
+        }
+        assert!(fonts.iter().all(|f| !f.name.is_empty()));
     }
 
     #[test]
