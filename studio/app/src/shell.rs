@@ -371,6 +371,7 @@ pub struct IconLook {
     pub large: bool,
     pub by_level: bool,
     pub full: crate::trayart::Full,
+    pub backdrop: crate::trayart::Backdrop,
 }
 
 impl IconLook {
@@ -382,6 +383,7 @@ impl IconLook {
             large: settings.tray_icon_large,
             by_level: settings.tray_icon_by_level,
             full: settings.tray_icon_full,
+            backdrop: settings.tray_icon_backdrop,
         }
     }
 }
@@ -461,7 +463,7 @@ impl Tray {
         let size = look.taskbar.size.clamp(16, 64);
         self.batteries.retain(|(shown, _)| wanted.iter().any(|w| w.key == shown.key));
         for battery in wanted {
-            let face = Face { level: battery.level, charge: battery.charge, style: look.style, large: look.large, kind: battery.kind, by_level: look.by_level, full: look.full };
+            let face = Face { level: battery.level, charge: battery.charge, style: look.style, large: look.large, kind: battery.kind, by_level: look.by_level, full: look.full, backdrop: look.backdrop };
             let picture = || Icon::from_rgba(battery_rgba(&face, &look.taskbar), size, size).ok();
             match self.batteries.iter_mut().find(|(shown, _)| shown.key == battery.key) {
                 Some((shown, _)) if shown == battery && !restyled => {}

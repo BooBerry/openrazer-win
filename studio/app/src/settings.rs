@@ -83,6 +83,8 @@ pub struct Settings {
     pub tray_icon_by_level: bool,
     /// What they show at 100%.
     pub tray_icon_full: crate::trayart::Full,
+    /// What the plate styles are drawn on.
+    pub tray_icon_backdrop: crate::trayart::Backdrop,
     pub low_battery_warning: bool,
     /// The charge, in percent, the warning comes at.
     pub low_battery_warn_at: u8,
@@ -130,6 +132,7 @@ impl Default for Settings {
             tray_icon_large: false,
             tray_icon_by_level: false,
             tray_icon_full: crate::trayart::Full::default(),
+            tray_icon_backdrop: crate::trayart::Backdrop::default(),
             low_battery_warning: true,
             low_battery_warn_at: 15,
             low_battery_rearm_at: 25,

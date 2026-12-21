@@ -291,7 +291,7 @@ fn tray(app: &mut App, ui: &mut egui::Ui, snap: &Snapshot) {
 /// The battery icons' style and number size, with a preview of them on the
 /// taskbar as it is now.
 fn icon_style(app: &mut App, g: &mut widgets::Group) {
-    use crate::trayart::{Full, Style};
+    use crate::trayart::{Backdrop, Full, Style};
     let name = |style: Style| match style {
         Style::Battery => t("Battery with number"),
         Style::Digits => t("Number only"),
@@ -299,7 +299,8 @@ fn icon_style(app: &mut App, g: &mut widgets::Group) {
         Style::Ring => t("Ring"),
         Style::Device => t("Device and level bar"),
         Style::Tile => t("Tile"),
-        Style::Plate => t("Coloured number on a dark plate"),
+        Style::Plate => t("Coloured number on a plate"),
+        Style::BatteryPlate => t("Coloured number on a battery plate"),
         Style::Bar => t("Number and level bar"),
         Style::Upright => t("Upright battery"),
         Style::Cells => t("Upright battery with bars"),
@@ -340,8 +341,18 @@ fn icon_style(app: &mut App, g: &mut widgets::Group) {
     } else {
         g.note(t("This style has no number: hover over the icon for the charge."));
     }
-    // The plate is coloured by charge already.
-    if style != Style::Plate {
+    let plated = matches!(style, Style::Plate | Style::BatteryPlate);
+    if plated {
+        let mut backdrop = app.settings.tray_icon_backdrop;
+        let options = [(Backdrop::Dark, t("Dark").to_string()), (Backdrop::Light, t("Light").to_string()), (Backdrop::Clear, t("See-through").to_string())];
+        g.row(t("Background"), t("What the number is drawn on. See-through leaves the plate out, so the taskbar and its Mica tint show through, and the colours follow its light or dark theme."), |ui| {
+            if widgets::segmented(ui, &options, &mut backdrop) {
+                app.settings.tray_icon_backdrop = backdrop;
+                app.save_settings();
+            }
+        });
+    } else {
+        // The plates are coloured by charge already.
         let mut by_level = app.settings.tray_icon_by_level;
         if g.toggle(t("Colour by charge"), t("Red, orange, yellow, lime and green as the charge goes up, instead of the taskbar's own text colour."), &mut by_level) {
             app.settings.tray_icon_by_level = by_level;
@@ -371,7 +382,7 @@ fn icon_preview(ui: &mut egui::Ui, look: crate::shell::IconLook) {
             let bg = if look.taskbar.dark { [32.0, 32.0, 32.0] } else { [243.0, 243.0, 243.0] };
             let mut pixels = vec![egui::Color32::from_rgb(bg[0] as u8, bg[1] as u8, bg[2] as u8); width * height];
             for (n, (level, charge, kind)) in samples.into_iter().enumerate() {
-                let icon = battery_rgba(&Face { level, charge, style: look.style, large: look.large, kind, by_level: look.by_level, full: look.full }, &look.taskbar);
+                let icon = battery_rgba(&Face { level, charge, style: look.style, large: look.large, kind, by_level: look.by_level, full: look.full, backdrop: look.backdrop }, &look.taskbar);
                 let left = pad + n * (size + gap);
                 for y in 0..size {
                     for x in 0..size {
