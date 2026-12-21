@@ -74,6 +74,11 @@ pub struct Settings {
     /// Each device in the tray also has an icon of its own with its charge
     /// on it (issue #45).
     pub tray_battery_icons: bool,
+    /// How those icons look.
+    pub tray_icon_style: crate::trayart::Style,
+    /// Their number as big as the icon allows: the tray's icons are 16
+    /// pixels at 100% scaling, whatever the screen.
+    pub tray_icon_large: bool,
     pub low_battery_warning: bool,
     /// The charge, in percent, the warning comes at.
     pub low_battery_warn_at: u8,
@@ -117,6 +122,8 @@ impl Default for Settings {
             tray_names: BTreeMap::new(),
             tray_hidden: BTreeSet::new(),
             tray_battery_icons: false,
+            tray_icon_style: crate::trayart::Style::default(),
+            tray_icon_large: false,
             low_battery_warning: true,
             low_battery_warn_at: 15,
             low_battery_rearm_at: 25,

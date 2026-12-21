@@ -28,6 +28,8 @@ pub struct Entry {
     pub level: Option<f64>,
     pub live: bool,
     pub charging: bool,
+    /// What it is, for an icon that draws it; a remembered one is "other".
+    pub kind: crate::trayart::Kind,
     /// When `level` was read, if it is not what it says now.
     pub seen: Option<u64>,
 }
@@ -44,7 +46,8 @@ pub fn entries(snap: &Snapshot) -> Vec<Entry> {
         // 0% is a device that doesn't answer, and has never been seen to.
         let level = detail.battery.filter(|level| *level > 0.0);
         let live = level.is_some() && detail.battery_seen.is_none();
-        let entry = Entry { key, name: title(device, snap), level, live, charging: live && detail.charging == Some(true), seen: detail.battery_seen };
+        let kind = crate::trayart::Kind::from_type(&device.kind);
+        let entry = Entry { key, name: title(device, snap), level, live, charging: live && detail.charging == Some(true), kind, seen: detail.battery_seen };
         // One mouse on its cable and on its receiver: the one that answers.
         match entries.iter_mut().find(|e| e.key == entry.key) {
             Some(twin) if live && !twin.live => *twin = entry,
@@ -55,7 +58,7 @@ pub fn entries(snap: &Snapshot) -> Vec<Entry> {
     for (key, last) in &snap.batteries.devices {
         if !last.name.is_empty() && !entries.iter().any(|e| &e.key == key) {
             let name = super::app::given_name(snap, key).map_or_else(|| short_name(&last.name), str::to_string);
-            entries.push(Entry { key: key.clone(), name, level: Some(last.level), live: false, charging: false, seen: Some(last.at) });
+            entries.push(Entry { key: key.clone(), name, level: Some(last.level), live: false, charging: false, kind: crate::trayart::Kind::Other, seen: Some(last.at) });
         }
     }
     entries
@@ -104,7 +107,7 @@ pub fn tray_icons(settings: &Settings, snap: &Snapshot) -> Vec<shell::BatteryIco
                 (true, false) if level <= f64::from(settings.low_battery_warn_at) => shell::Charge::Low,
                 (true, false) => shell::Charge::Normal,
             };
-            Some(shell::BatteryIcon { key: entry.key.clone(), tooltip, level: level.round().clamp(0.0, 100.0) as u8, charge })
+            Some(shell::BatteryIcon { key: entry.key.clone(), tooltip, level: level.round().clamp(0.0, 100.0) as u8, charge, kind: entry.kind })
         })
         .collect()
 }

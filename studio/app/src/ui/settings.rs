@@ -240,9 +240,12 @@ fn tray(app: &mut App, ui: &mut egui::Ui, snap: &Snapshot) {
     widgets::group(ui, t("Batteries in the tray"), |g| {
         g.intro(t("What hovering over the tray icon and its menu show. Give a device a shorter name there, or leave it out."));
         let mut icons = app.settings.tray_battery_icons;
-        if g.toggle(t("Battery icons"), t("A battery in the tray for each device shown here, with its charge inside it: red when low, green while charging, dotted while it is away. It follows the taskbar's light or dark theme."), &mut icons) {
+        if g.toggle(t("Battery icons"), t("An icon in the tray for each device shown here, showing its charge: red when low, green while charging, faded while it is away. It follows the taskbar's light or dark theme."), &mut icons) {
             app.settings.tray_battery_icons = icons;
             app.save_settings();
+        }
+        if icons {
+            icon_style(app, g);
         }
         for entry in &entries {
             let listed = snap.devices.iter().any(|device| battery::key(snap, device) == entry.key);
@@ -283,6 +286,89 @@ fn tray(app: &mut App, ui: &mut egui::Ui, snap: &Snapshot) {
             }
         }
     });
+}
+
+/// The battery icons' style and number size, with a preview of them on the
+/// taskbar as it is now.
+fn icon_style(app: &mut App, g: &mut widgets::Group) {
+    use crate::trayart::Style;
+    let name = |style: Style| match style {
+        Style::Battery => t("Battery with number"),
+        Style::Digits => t("Number only"),
+        Style::Gauge => t("Battery gauge"),
+        Style::Ring => t("Ring"),
+        Style::Device => t("Device and level bar"),
+        Style::Tile => t("Tile"),
+    };
+    let mut style = app.settings.tray_icon_style;
+    g.row(t("Icon style"), t("How each device's charge is drawn in the tray."), |ui| {
+        widgets::select(ui, "tray-icon-style", name(style), 220.0, |ui| {
+            for option in Style::ALL {
+                if widgets::option(ui, option == style, name(option)).clicked() {
+                    style = option;
+                }
+            }
+        });
+    });
+    if style != app.settings.tray_icon_style {
+        app.settings.tray_icon_style = style;
+        app.save_settings();
+    }
+    if style.has_number() {
+        let mut large = app.settings.tray_icon_large;
+        let options = [(false, t("Standard").to_string()), (true, t("Large").to_string())];
+        g.row(t("Number size"), t("Windows sets the size of tray icons: 16 pixels at 100% scaling, on any screen. Large lets the number fill more of the icon."), |ui| {
+            if widgets::segmented(ui, &options, &mut large) {
+                app.settings.tray_icon_large = large;
+                app.save_settings();
+            }
+        });
+    } else {
+        g.note(t("This style has no number: hover over the icon for the charge."));
+    }
+    let look = crate::shell::IconLook { taskbar: crate::taskbar::look(), style, large: app.settings.tray_icon_large };
+    g.row(t("Preview"), t("On your taskbar as it is now: 85%, low, charging, and a device that is away."), |ui| {
+        icon_preview(ui, look);
+    });
+}
+
+/// Four icons in `look` on a strip of the taskbar's colour, each pixel shown
+/// as two, kept as a texture until the look changes.
+fn icon_preview(ui: &mut egui::Ui, look: crate::shell::IconLook) {
+    use crate::trayart::{battery_rgba, Charge, Face, Kind};
+    let samples = [(85, Charge::Normal, Kind::Mouse), (12, Charge::Low, Kind::Headset), (60, Charge::Charging, Kind::Keyboard), (40, Charge::Offline, Kind::Mouse)];
+    let size = look.taskbar.size.clamp(16, 64) as usize;
+    let (pad, gap) = (size / 2, size / 2);
+    let (width, height) = (2 * pad + samples.len() * size + (samples.len() - 1) * gap, size + 2 * pad);
+    let id = egui::Id::new("tray-icon-preview");
+    let key = format!("{look:?}");
+    let cached = ui.ctx().data(|d| d.get_temp::<(String, egui::TextureHandle)>(id));
+    let texture = match cached {
+        Some((shown, texture)) if shown == key => texture,
+        _ => {
+            let bg = if look.taskbar.dark { [32.0, 32.0, 32.0] } else { [243.0, 243.0, 243.0] };
+            let mut pixels = vec![egui::Color32::from_rgb(bg[0] as u8, bg[1] as u8, bg[2] as u8); width * height];
+            for (n, (level, charge, kind)) in samples.into_iter().enumerate() {
+                let icon = battery_rgba(&Face { level, charge, style: look.style, large: look.large, kind }, &look.taskbar);
+                let left = pad + n * (size + gap);
+                for y in 0..size {
+                    for x in 0..size {
+                        let i = (y * size + x) * 4;
+                        let a = f32::from(icon[i + 3]) / 255.0;
+                        let mix = |k: usize| (bg[k] * (1.0 - a) + f32::from(icon[i + k]) * a).round() as u8;
+                        pixels[(pad + y) * width + left + x] = egui::Color32::from_rgb(mix(0), mix(1), mix(2));
+                    }
+                }
+            }
+            let image = egui::ColorImage { size: [width, height], pixels };
+            let texture = ui.ctx().load_texture("tray-icon-preview", image, egui::TextureOptions::NEAREST);
+            ui.ctx().data_mut(|d| d.insert_temp(id, (key, texture.clone())));
+            texture
+        }
+    };
+    // Each icon pixel two screen pixels across, to be seen clearly.
+    let scale = 2.0 / ui.ctx().pixels_per_point();
+    ui.add(egui::Image::new(&texture).fit_to_exact_size(vec2(width as f32 * scale, height as f32 * scale)).corner_radius(4));
 }
 
 fn notifications(app: &mut App, ui: &mut egui::Ui) {

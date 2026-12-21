@@ -101,7 +101,7 @@ pub struct App {
     /// The batteries shown as icons of their own, as last sent to the tray.
     tray_batteries: Vec<shell::BatteryIcon>,
     /// The taskbar the battery icons were last drawn for.
-    tray_look: crate::taskbar::Look,
+    tray_look: Option<shell::IconLook>,
     low_battery: super::battery::LowBattery,
     capture: Option<Capture>,
     /// The library macro the screenshot hook opened, so it is opened once.
@@ -232,7 +232,7 @@ impl App {
             tray_ok,
             tray_lines: Vec::new(),
             tray_batteries: Vec::new(),
-            tray_look: crate::taskbar::Look::default(),
+            tray_look: None,
             low_battery: Default::default(),
             hide_frames: if background && tray_ok { 4 } else { 0 },
             place,
@@ -390,7 +390,7 @@ fn set_tray_devices(lines: &[String]) {
 }
 
 /// Show `batteries` as icons of their own in the tray, if there is one.
-fn set_tray_batteries(batteries: &[shell::BatteryIcon], look: crate::taskbar::Look) {
+fn set_tray_batteries(batteries: &[shell::BatteryIcon], look: shell::IconLook) {
     if let Some(TrayIcon(tray)) = TRAY.lock().unwrap().as_mut() {
         tray.set_batteries(batteries, look);
     }
@@ -437,11 +437,11 @@ impl eframe::App for App {
         // on every frame, which comes every two seconds or so even in the
         // tray, when the worker has polled the daemon.
         let batteries = super::battery::tray_icons(&self.settings, &snap);
-        let look = crate::taskbar::look();
-        if batteries != self.tray_batteries || look != self.tray_look {
+        let look = shell::IconLook { taskbar: crate::taskbar::look(), style: self.settings.tray_icon_style, large: self.settings.tray_icon_large };
+        if batteries != self.tray_batteries || Some(look) != self.tray_look {
             set_tray_batteries(&batteries, look);
             self.tray_batteries = batteries;
-            self.tray_look = look;
+            self.tray_look = Some(look);
         }
         self.low_battery.check(&self.settings, &snap);
         self.low_battery.show(ctx, &self.settings);

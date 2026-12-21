@@ -23,6 +23,7 @@ mod report;
 mod settings;
 mod shell;
 mod taskbar;
+mod trayart;
 mod ui;
 mod updates;
 mod worker;

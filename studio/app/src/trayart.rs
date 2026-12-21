@@ -1,0 +1,625 @@
+//! The tray's battery icons (issue #45), drawn pixel by pixel at the tray's
+//! own size: at 16 to 32 pixels, a bigger picture scaled down blurs digits
+//! and lines.  Six styles to choose from, each in the taskbar's own ink so
+//! it fits a light or a dark taskbar; see `taskbar.rs`.
+
+use crate::taskbar::Look;
+use serde::{Deserialize, Serialize};
+
+/// What a battery icon says with its colour.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Charge {
+    Normal,
+    /// At or under the charge the low-battery warning comes at.
+    Low,
+    Charging,
+    /// The last level it reported, from a device not here now.
+    Offline,
+}
+
+/// How a battery icon looks: chosen in Settings.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Style {
+    /// A battery with the number inside it.
+    #[default]
+    Battery,
+    /// The number alone, like the clock beside it.
+    Digits,
+    /// A battery filled to the level, as Windows draws a laptop's.
+    Gauge,
+    /// The number in a ring that fills with the level.
+    Ring,
+    /// What the device is, with a level bar under it.
+    Device,
+    /// The number on a rounded tile.
+    Tile,
+}
+
+impl Style {
+    pub const ALL: [Style; 6] = [Style::Battery, Style::Digits, Style::Gauge, Style::Ring, Style::Device, Style::Tile];
+
+    /// Whether the icon has a number in it, which the number size changes.
+    pub fn has_number(self) -> bool {
+        !matches!(self, Style::Gauge | Style::Device)
+    }
+}
+
+/// What kind of device the icon stands for, for [`Style::Device`].
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum Kind {
+    Mouse,
+    Keyboard,
+    Headset,
+    #[default]
+    Other,
+}
+
+impl Kind {
+    /// From the daemon's device type.
+    pub fn from_type(kind: &str) -> Kind {
+        match kind {
+            "mouse" => Kind::Mouse,
+            "keyboard" | "keypad" => Kind::Keyboard,
+            "headset" => Kind::Headset,
+            _ => Kind::Other,
+        }
+    }
+}
+
+/// Everything one icon shows.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Face {
+    /// 0 to 100.
+    pub level: u8,
+    pub charge: Charge,
+    pub style: Style,
+    /// The number takes as much of the icon as it can: the tray's icons are
+    /// 16 pixels at 100% scaling, whatever the screen, and Windows decides that.
+    pub large: bool,
+    pub kind: Kind,
+}
+
+/// The colours of an icon on one taskbar, RGBA.
+struct Ink {
+    /// The outline and the number: the taskbar's own text colour.
+    ink: [u8; 4],
+    /// The same, faded: a device that is not here now.
+    faint: [u8; 4],
+    low: [u8; 4],
+    charging: [u8; 4],
+    /// What goes on a solid red or green tile.
+    on_low: [u8; 4],
+    on_charging: [u8; 4],
+    /// The fills are made stronger: the taskbar is close to one of the state
+    /// colours, and a faint tint of it would not show.
+    strong: bool,
+}
+
+impl Ink {
+    fn for_look(look: &Look) -> Ink {
+        if !look.dark {
+            // A shade darker on light, to stay as readable as on dark.
+            return Ink {
+                ink: [26, 26, 26, 255],
+                faint: [0, 0, 0, 92],
+                low: [205, 38, 44, 255],
+                charging: [24, 135, 12, 255],
+                on_low: [255, 255, 255, 255],
+                on_charging: [255, 255, 255, 255],
+                strong: false,
+            };
+        }
+        let mut ink = Ink {
+            ink: [255, 255, 255, 255],
+            faint: [255, 255, 255, 97],
+            low: [255, 90, 95, 255],
+            charging: [70, 214, 44, 255],
+            on_low: [255, 255, 255, 255],
+            on_charging: [15, 20, 16, 255],
+            strong: false,
+        };
+        // A taskbar painted red or green would swallow the colour that matches
+        // it: that one goes lighter, and the fills stronger.
+        match look.accent.map(hue) {
+            Some(Some(h)) if !(30.0..330.0).contains(&h) => {
+                (ink.low, ink.on_low, ink.strong) = ([255, 170, 172, 255], [60, 10, 12, 255], true);
+            }
+            Some(Some(h)) if (75.0..165.0).contains(&h) => (ink.charging, ink.strong) = ([160, 255, 140, 255], true),
+            _ => {}
+        }
+        ink
+    }
+
+    /// The colour of the state itself: the ink when all is well.
+    fn tone(&self, charge: Charge) -> [u8; 4] {
+        match charge {
+            Charge::Normal => self.ink,
+            Charge::Low => self.low,
+            Charge::Charging => self.charging,
+            Charge::Offline => self.faint,
+        }
+    }
+}
+
+/// The hue of `rgb` in degrees, or none for a grey.
+fn hue(rgb: [u8; 3]) -> Option<f32> {
+    let [r, g, b] = rgb.map(|c| f32::from(c) / 255.0);
+    let (max, min) = (r.max(g).max(b), r.min(g).min(b));
+    if max - min < 0.12 {
+        return None;
+    }
+    let d = max - min;
+    let h = if max == r { ((g - b) / d).rem_euclid(6.0) } else if max == g { (b - r) / d + 2.0 } else { (r - g) / d + 4.0 };
+    Some(h * 60.0)
+}
+
+fn with_alpha(colour: [u8; 4], alpha: f32) -> [u8; 4] {
+    [colour[0], colour[1], colour[2], (f32::from(colour[3]) * alpha.clamp(0.0, 1.0)).round() as u8]
+}
+
+/// The digits 0 to 9, three pixels wide and five high, a row a number.
+const DIGITS: [[u8; 5]; 10] = [
+    [0b111, 0b101, 0b101, 0b101, 0b111],
+    [0b010, 0b110, 0b010, 0b010, 0b111],
+    [0b111, 0b001, 0b111, 0b100, 0b111],
+    [0b111, 0b001, 0b111, 0b001, 0b111],
+    [0b101, 0b101, 0b111, 0b001, 0b001],
+    [0b111, 0b100, 0b111, 0b001, 0b111],
+    [0b111, 0b100, 0b111, 0b101, 0b111],
+    [0b111, 0b001, 0b001, 0b001, 0b001],
+    [0b111, 0b101, 0b111, 0b101, 0b111],
+    [0b111, 0b101, 0b111, 0b001, 0b111],
+];
+
+/// A lightning bolt, five pixels wide and eight high.
+const BOLT: [u8; 8] = [0b00110, 0b01100, 0b11000, 0b11111, 0b00110, 0b01100, 0b11000, 0b10000];
+
+/// An icon being drawn: straight (not premultiplied) RGBA.
+struct Canvas {
+    size: usize,
+    pixels: Vec<u8>,
+}
+
+impl Canvas {
+    fn new(size: usize) -> Canvas {
+        Canvas { size, pixels: vec![0; size * size * 4] }
+    }
+
+    fn put(&mut self, x: usize, y: usize, colour: [u8; 4]) {
+        if x < self.size && y < self.size {
+            let i = (y * self.size + x) * 4;
+            self.pixels[i..i + 4].copy_from_slice(&colour);
+        }
+    }
+
+    /// `colour` over what is there, by its alpha.
+    fn blend(&mut self, x: usize, y: usize, colour: [u8; 4]) {
+        if x >= self.size || y >= self.size || colour[3] == 0 {
+            return;
+        }
+        let i = (y * self.size + x) * 4;
+        let (a, b) = (f32::from(colour[3]) / 255.0, f32::from(self.pixels[i + 3]) / 255.0);
+        let out = a + b * (1.0 - a);
+        for (k, &value) in colour.iter().take(3).enumerate() {
+            let mixed = (f32::from(value) * a + f32::from(self.pixels[i + k]) * b * (1.0 - a)) / out.max(f32::EPSILON);
+            self.pixels[i + k] = mixed.round() as u8;
+        }
+        self.pixels[i + 3] = (out * 255.0).round() as u8;
+    }
+
+    fn rect(&mut self, x: usize, y: usize, w: usize, h: usize, colour: [u8; 4]) {
+        for yy in y..y + h {
+            for xx in x..x + w {
+                self.put(xx, yy, colour);
+            }
+        }
+    }
+
+    /// Paint where `coverage` (0 to 1, at a point in pixels) is above 0,
+    /// sampled four by four in each pixel, so curves are smooth.
+    fn shape(&mut self, colour: [u8; 4], coverage: impl Fn(f32, f32) -> bool) {
+        for y in 0..self.size {
+            for x in 0..self.size {
+                let mut hits = 0;
+                for sy in 0..4 {
+                    for sx in 0..4 {
+                        if coverage(x as f32 + (sx as f32 + 0.5) / 4.0, y as f32 + (sy as f32 + 0.5) / 4.0) {
+                            hits += 1;
+                        }
+                    }
+                }
+                if hits > 0 {
+                    self.blend(x, y, with_alpha(colour, hits as f32 / 16.0));
+                }
+            }
+        }
+    }
+
+    /// `text` in block digits, each pixel of a digit `sx` wide and `sy` high.
+    fn number(&mut self, text: &str, left: usize, top: usize, (sx, sy): (usize, usize), gap: usize, colour: [u8; 4]) {
+        for (n, digit) in text.bytes().map(|b| usize::from(b - b'0')).enumerate() {
+            let x0 = left + n * (3 * sx + gap);
+            for (row, bits) in DIGITS[digit].iter().enumerate() {
+                for column in 0..3 {
+                    if bits & (0b100 >> column) != 0 {
+                        self.rect(x0 + column * sx, top + row * sy, sx, sy, colour);
+                    }
+                }
+            }
+        }
+    }
+
+    /// The bolt, each of its pixels `scale` a side, from (`left`, `top`).
+    fn bolt(&mut self, left: usize, top: usize, scale: usize, colour: [u8; 4]) {
+        for (row, bits) in BOLT.iter().enumerate() {
+            for column in 0..5 {
+                if bits & (0b10000 >> column) != 0 {
+                    self.rect(left + column * scale, top + row * scale, scale, scale, colour);
+                }
+            }
+        }
+    }
+}
+
+/// The biggest digit pixels for `text` in a `w` by `h` box: the same both
+/// ways, or with `large` up to twice as tall as wide, for a number that fills
+/// a small icon.  With the gap between digits, and none if it does not fit.
+fn digit_scale(text: &str, w: usize, h: usize, large: bool) -> Option<((usize, usize), usize)> {
+    let n = text.len();
+    let mut best: Option<((usize, usize), usize)> = None;
+    for sx in 1usize..=8 {
+        // Large digits sit closer together: there is little room across.
+        let gap = if large { sx.div_ceil(2) } else { sx };
+        if n * 3 * sx + (n - 1) * gap > w {
+            break;
+        }
+        let tallest = if large { 2 * sx } else { sx };
+        for sy in (sx..=tallest).rev() {
+            if 5 * sy <= h {
+                if best.is_none_or(|((bx, by), _)| sx * sy > bx * by) {
+                    best = Some(((sx, sy), gap));
+                }
+                break;
+            }
+        }
+    }
+    best
+}
+
+/// The number centred in the box, as big as fits; false if it does not.
+fn centred_number(canvas: &mut Canvas, text: &str, (x, y, w, h): (usize, usize, usize, usize), large: bool, colour: [u8; 4]) -> bool {
+    let Some(((sx, sy), gap)) = digit_scale(text, w, h, large) else { return false };
+    let width = text.len() * 3 * sx + (text.len() - 1) * gap;
+    canvas.number(text, x + (w - width) / 2, y + (h - 5 * sy) / 2, (sx, sy), gap, colour);
+    true
+}
+
+/// A battery icon, `look.size` pixels a side, RGBA.
+pub fn battery_rgba(face: &Face, look: &Look) -> Vec<u8> {
+    let size = look.size.clamp(16, 64) as usize;
+    let colours = Ink::for_look(look);
+    let mut canvas = Canvas::new(size);
+    let face = Face { level: face.level.min(100), ..*face };
+    match face.style {
+        Style::Battery => battery(&mut canvas, &face, &colours),
+        Style::Digits => digits(&mut canvas, &face, &colours),
+        Style::Gauge => gauge(&mut canvas, &face, &colours),
+        Style::Ring => ring(&mut canvas, &face, &colours),
+        Style::Device => device(&mut canvas, &face, &colours),
+        Style::Tile => tile(&mut canvas, &face, &colours),
+    }
+    canvas.pixels
+}
+
+/// A battery's outline, its corners cut, every other pixel of it when the
+/// device is away; with its tip, green while charging.  Returns the inside.
+fn battery_outline(canvas: &mut Canvas, face: &Face, colours: &Ink, top: usize, tip_h: usize) -> (usize, usize, usize, usize) {
+    let size = canvas.size;
+    let away = face.charge == Charge::Offline;
+    let edge = if away { colours.faint } else { colours.ink };
+    let line = if size >= 32 { 2 } else { 1 };
+    let tip_w = (size as f32 / 14.0).round().max(1.0) as usize;
+    let x1 = size - tip_w - (size as f32 / 32.0).round().max(1.0) as usize;
+    let (y0, y1) = (top, size - top);
+    for x in 1..x1 - 1 {
+        if !(away && x % 2 == 1) {
+            for k in 0..line {
+                canvas.put(x, y0 + k, edge);
+                canvas.put(x, y1 - 1 - k, edge);
+            }
+        }
+    }
+    for y in y0 + 1..y1 - 1 {
+        if !(away && y % 2 == 1) {
+            for k in 0..line {
+                canvas.put(k, y, edge);
+                canvas.put(x1 - 1 - k, y, edge);
+            }
+        }
+    }
+    let tip_y = (size - tip_h) / 2;
+    canvas.rect(size - tip_w, tip_y, tip_w, tip_h, if face.charge == Charge::Charging { colours.charging } else { edge });
+    (line, y0 + line, x1 - 2 * line, y1 - y0 - 2 * line)
+}
+
+/// The fill's width for the level, at least a pixel.
+fn filled(width: usize, level: u8) -> usize {
+    ((width as f32 * f32::from(level) / 100.0).round() as usize).clamp(1, width)
+}
+
+/// See-through, so Mica's tint shows through it as through the taskbar;
+/// stronger when something needs looking at.
+fn tint(face: &Face, colours: &Ink) -> [u8; 4] {
+    let mut alpha = match face.charge {
+        Charge::Normal => 0.24,
+        Charge::Low | Charge::Charging => 0.34,
+        Charge::Offline => 0.14,
+    };
+    if colours.strong && face.charge != Charge::Normal {
+        alpha += 0.16;
+    }
+    with_alpha(colours.tone(face.charge), alpha)
+}
+
+/// A battery with the number inside it.  Large makes the battery as tall as
+/// the icon, for the number to be twice as tall.
+fn battery(canvas: &mut Canvas, face: &Face, colours: &Ink) {
+    let size = canvas.size as f32;
+    let (top, tip_h) = if face.large { ((size * 0.06).round() as usize, (size * 0.4).round() as usize) } else { ((size * 0.15).round() as usize, (size * 0.34).round().max(3.0) as usize) };
+    let (x, y, w, h) = battery_outline(canvas, face, colours, top, tip_h);
+    canvas.rect(x, y, filled(w, face.level), h, tint(face, colours));
+    // A gap to the outline; at the smallest sizes a full battery has no room
+    // for "100" and says so by being full.
+    let pad = if face.large { 1 } else { (size / 12.0).round().max(1.0) as usize };
+    let ink = if face.charge == Charge::Normal { colours.ink } else { colours.tone(face.charge) };
+    centred_number(canvas, &face.level.to_string(), (x + pad, y + pad, w - 2 * pad, h - 2 * pad), face.large, ink);
+}
+
+/// The number alone, in the state's colour.
+fn digits(canvas: &mut Canvas, face: &Face, colours: &Ink) {
+    let size = canvas.size;
+    centred_number(canvas, &face.level.to_string(), (0, 0, size, size), face.large, colours.tone(face.charge));
+}
+
+/// A battery filled solid to the level, a bolt on it while charging. No
+/// number: the tooltip has it.
+fn gauge(canvas: &mut Canvas, face: &Face, colours: &Ink) {
+    let size = canvas.size as f32;
+    let (x, y, w, h) = battery_outline(canvas, face, colours, (size * 0.2).round() as usize, (size * 0.34).round().max(3.0) as usize);
+    // A pixel's gap inside the outline where there is room for one.
+    let gap = usize::from(canvas.size >= 20);
+    let (x, y, w, h) = (x + gap, y + gap, w - 2 * gap, h - 2 * gap);
+    canvas.rect(x, y, filled(w, face.level), h, colours.tone(face.charge));
+    if face.charge == Charge::Charging {
+        let scale = (h / 8).max(1);
+        let bolt = (x + (w.saturating_sub(5 * scale)) / 2, y + (h.saturating_sub(8 * scale)) / 2);
+        canvas.bolt(bolt.0, bolt.1, scale, colours.ink);
+    }
+}
+
+/// The number in a ring that fills clockwise from the top with the level.
+fn ring(canvas: &mut Canvas, face: &Face, colours: &Ink) {
+    let size = canvas.size as f32;
+    let c = size / 2.0;
+    let thickness = if face.large { (size / 16.0).max(1.0) } else { (size / 8.0).max(2.0) };
+    let (outer, inner) = (c - 0.25, c - 0.25 - thickness);
+    let reach = f32::from(face.level) / 100.0 * std::f32::consts::TAU;
+    let on_ring = |x: f32, y: f32| {
+        let d = ((x - c).powi(2) + (y - c).powi(2)).sqrt();
+        (inner..=outer).contains(&d)
+    };
+    let angle = |x: f32, y: f32| (x - c).atan2(c - y).rem_euclid(std::f32::consts::TAU);
+    let track = if colours.ink[0] > 128 { with_alpha(colours.ink, 0.2) } else { with_alpha(colours.ink, 0.16) };
+    canvas.shape(track, |x, y| on_ring(x, y) && angle(x, y) > reach);
+    canvas.shape(colours.tone(face.charge), |x, y| on_ring(x, y) && angle(x, y) <= reach);
+    // The biggest number whose corners stay inside the ring.
+    let text = face.level.to_string();
+    let room = inner - if face.large { 0.0 } else { 0.5 };
+    let ink = if face.charge == Charge::Offline { colours.faint } else { colours.ink };
+    let n = text.len();
+    let mut best: Option<((usize, usize), usize)> = None;
+    for sx in 1usize..=8 {
+        let gap = if face.large { sx.div_ceil(2) } else { sx };
+        for sy in sx..=if face.large { 2 * sx } else { sx } {
+            let (w, h) = ((n * 3 * sx + (n - 1) * gap) as f32, (5 * sy) as f32);
+            if (w / 2.0).hypot(h / 2.0) <= room && best.is_none_or(|((bx, by), _)| sx * sy > bx * by) {
+                best = Some(((sx, sy), gap));
+            }
+        }
+    }
+    if let Some(((sx, sy), gap)) = best {
+        let (w, h) = (n * 3 * sx + (n - 1) * gap, 5 * sy);
+        canvas.number(&text, (canvas.size - w) / 2, (canvas.size - h) / 2, (sx, sy), gap, ink);
+    }
+}
+
+/// Signed distance from (x, y) to a rounded rectangle: below 0 inside.
+fn rounded_rect(x: f32, y: f32, (left, top, right, bottom): (f32, f32, f32, f32), radius: f32) -> f32 {
+    let (cx, cy) = ((left + right) / 2.0, (top + bottom) / 2.0);
+    let (hw, hh) = ((right - left) / 2.0 - radius, (bottom - top) / 2.0 - radius);
+    let (dx, dy) = ((x - cx).abs() - hw, (y - cy).abs() - hh);
+    dx.max(0.0).hypot(dy.max(0.0)) + dx.max(dy).min(0.0) - radius
+}
+
+/// What the device is, in the taskbar's ink, with a level bar under it.
+fn device(canvas: &mut Canvas, face: &Face, colours: &Ink) {
+    let s = canvas.size as f32;
+    let edge = if face.charge == Charge::Offline { colours.faint } else { colours.ink };
+    let line = (s / 16.0).max(1.0) * 1.1;
+    let stroke = |d: f32| d.abs() <= line / 2.0;
+    match face.kind {
+        Kind::Mouse => {
+            let body = (s * 0.29, s * 0.03, s * 0.71, s * 0.72);
+            canvas.shape(edge, |x, y| stroke(rounded_rect(x, y, body, s * 0.2)) || ((x - s / 2.0).abs() <= line / 2.0 && y < s * 0.3));
+        }
+        Kind::Keyboard => {
+            let body = (s * 0.04, s * 0.2, s * 0.96, s * 0.7);
+            canvas.shape(edge, |x, y| stroke(rounded_rect(x, y, body, s * 0.08)));
+            // Two rows of keys and a space bar.
+            let key = (s / 10.0).max(1.0);
+            for row in 0..2 {
+                let ky = s * 0.3 + row as f32 * s * 0.13;
+                for k in 0..5 {
+                    let kx = s * 0.16 + k as f32 * s * 0.155;
+                    canvas.shape(edge, |x, y| (kx..kx + key).contains(&x) && (ky..ky + key).contains(&y));
+                }
+            }
+            canvas.shape(edge, |x, y| (s * 0.3..s * 0.7).contains(&x) && (s * 0.56..s * 0.56 + key).contains(&y));
+        }
+        Kind::Headset => {
+            let (cx, cy, r) = (s / 2.0, s * 0.42, s * 0.36);
+            canvas.shape(edge, |x, y| y <= cy && ((x - cx).hypot(y - cy) - r).abs() <= line / 2.0);
+            for left in [s * 0.08, s * 0.72] {
+                canvas.shape(edge, |x, y| rounded_rect(x, y, (left, s * 0.38, left + s * 0.2, s * 0.72), s * 0.06) <= 0.0);
+            }
+        }
+        Kind::Other => {
+            canvas.shape(edge, |x, y| stroke(rounded_rect(x, y, (s * 0.18, s * 0.06, s * 0.82, s * 0.7), s * 0.12)));
+        }
+    }
+    // The bar: a faint track, filled to the level in the state's colour.
+    let bar_h = (s / 6.0).round().max(2.0);
+    let (top, bottom) = (s - bar_h - (s / 32.0).floor(), s - (s / 32.0).floor());
+    let track = with_alpha(colours.ink, if colours.ink[0] > 128 { 0.22 } else { 0.16 });
+    let reach = s * 0.06 + (s * 0.88) * f32::from(face.level) / 100.0;
+    let bar = (s * 0.06, top, s * 0.94, bottom);
+    canvas.shape(track, |x, y| rounded_rect(x, y, bar, bar_h / 2.0) <= 0.0 && x > reach);
+    canvas.shape(colours.tone(face.charge), |x, y| rounded_rect(x, y, bar, bar_h / 2.0) <= 0.0 && x <= reach);
+}
+
+/// The number on a rounded tile: a light tint of the ink when all is well,
+/// solid red when low and green while charging.
+fn tile(canvas: &mut Canvas, face: &Face, colours: &Ink) {
+    let s = canvas.size as f32;
+    let (fill, ink) = match face.charge {
+        Charge::Normal => (with_alpha(colours.ink, if colours.ink[0] > 128 { 0.16 } else { 0.1 }), colours.ink),
+        Charge::Offline => (with_alpha(colours.ink, if colours.ink[0] > 128 { 0.08 } else { 0.06 }), colours.faint),
+        Charge::Low => (colours.low, colours.on_low),
+        Charge::Charging => (colours.charging, colours.on_charging),
+    };
+    canvas.shape(fill, |x, y| rounded_rect(x, y, (0.0, 0.0, s, s), s * 0.22) <= 0.0);
+    let pad = if face.large { 1 } else { (s / 8.0).round() as usize };
+    let size = canvas.size;
+    centred_number(canvas, &face.level.to_string(), (pad, pad, size - 2 * pad, size - 2 * pad), face.large, ink);
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    const DARK: Look = Look { dark: true, accent: None, size: 24 };
+    const LIGHT: Look = Look { dark: false, accent: None, size: 24 };
+
+    fn face(level: u8, charge: Charge) -> Face {
+        Face { level, charge, style: Style::Battery, large: false, kind: Kind::Mouse }
+    }
+
+    fn pixel(pixels: &[u8], size: usize, x: usize, y: usize) -> [u8; 4] {
+        let i = (y * size + x) * 4;
+        [pixels[i], pixels[i + 1], pixels[i + 2], pixels[i + 3]]
+    }
+
+    fn colours(pixels: &[u8]) -> Vec<[u8; 4]> {
+        pixels.chunks(4).map(|p| [p[0], p[1], p[2], p[3]]).collect()
+    }
+
+    /// How many rows of an icon have `colour` in them: how tall its number is.
+    fn rows_with(pixels: &[u8], size: usize, colour: [u8; 4]) -> usize {
+        (0..size).filter(|&y| (0..size).any(|x| pixel(pixels, size, x, y) == colour)).count()
+    }
+
+    #[test]
+    fn a_battery_icon_is_an_outline_in_the_taskbars_ink_with_its_level_inside() {
+        // At 24 px: the body is x 0..21 and y 4..20, the tip at x 22..24.
+        let pixels = battery_rgba(&face(42, Charge::Normal), &DARK);
+        assert_eq!(pixels.len(), 24 * 24 * 4);
+        // Nothing above the battery, and its corners cut.
+        assert_eq!(pixel(&pixels, 24, 10, 1)[3], 0);
+        assert_eq!(pixel(&pixels, 24, 0, 4)[3], 0);
+        assert_eq!(pixel(&pixels, 24, 5, 4), [255, 255, 255, 255]);
+        assert_eq!(pixel(&pixels, 24, 23, 12), [255, 255, 255, 255]);
+        // "4" in 2-pixel blocks from (3, 7): a bar down its left, a gap beside.
+        assert_eq!(pixel(&pixels, 24, 3, 7), [255, 255, 255, 255]);
+        assert_eq!(pixel(&pixels, 24, 3, 11), [255, 255, 255, 255]);
+        // The gap shows the fill, a see-through tint, up to 42% of the body.
+        assert_eq!(pixel(&pixels, 24, 5, 7), [255, 255, 255, 61]);
+        assert_eq!(pixel(&pixels, 24, 15, 18)[3], 0);
+    }
+
+    #[test]
+    fn a_light_taskbar_gets_dark_ink_and_darker_state_colours() {
+        let pixels = battery_rgba(&face(42, Charge::Normal), &LIGHT);
+        assert_eq!(pixel(&pixels, 24, 5, 4), [26, 26, 26, 255]);
+        assert!(colours(&battery_rgba(&face(9, Charge::Low), &LIGHT)).contains(&[205, 38, 44, 255]));
+    }
+
+    #[test]
+    fn charging_turns_the_tip_green_and_an_absent_device_is_dotted() {
+        let charging = battery_rgba(&face(60, Charge::Charging), &DARK);
+        assert_eq!(pixel(&charging, 24, 23, 12), [70, 214, 44, 255]);
+        let away = battery_rgba(&face(40, Charge::Offline), &DARK);
+        assert_eq!(pixel(&away, 24, 2, 4), [255, 255, 255, 97]);
+        assert_eq!(pixel(&away, 24, 3, 4)[3], 0);
+    }
+
+    #[test]
+    fn a_full_battery_has_no_room_for_its_number_at_the_smallest_size() {
+        let small = Look { size: 16, ..DARK };
+        let full = battery_rgba(&face(100, Charge::Normal), &small);
+        assert_eq!(full.len(), 16 * 16 * 4);
+        assert!((3..13).all(|y| (1..13).all(|x| pixel(&full, 16, x, y) != [255, 255, 255, 255])));
+        let big = battery_rgba(&face(100, Charge::Normal), &Look { size: 32, ..DARK });
+        assert!((8..24).any(|y| (3..26).any(|x| pixel(&big, 32, x, y) == [255, 255, 255, 255])));
+    }
+
+    #[test]
+    fn a_red_accent_on_the_taskbar_makes_the_low_colour_lighter() {
+        let red = Look { accent: Some([196, 43, 28]), ..DARK };
+        let blue = Look { accent: Some([0, 120, 212]), ..DARK };
+        assert!(colours(&battery_rgba(&face(12, Charge::Low), &red)).contains(&[255, 170, 172, 255]));
+        assert!(colours(&battery_rgba(&face(12, Charge::Low), &blue)).contains(&[255, 90, 95, 255]));
+        assert_eq!(battery_rgba(&face(250, Charge::Offline), &DARK), battery_rgba(&face(100, Charge::Offline), &DARK));
+    }
+
+    #[test]
+    fn large_numbers_are_taller_at_100_percent_scaling() {
+        let small = Look { size: 16, ..DARK };
+        // Low, so the number has a colour of its own: red, or the ink on a
+        // red ring or tile.
+        let (red, white) = ([255, 90, 95, 255], [255, 255, 255, 255]);
+        for (style, number) in [(Style::Battery, red), (Style::Digits, red), (Style::Ring, white), (Style::Tile, white)] {
+            let standard = battery_rgba(&Face { style, ..face(85, Charge::Low) }, &small);
+            let large = battery_rgba(&Face { style, large: true, ..face(85, Charge::Low) }, &small);
+            assert!(rows_with(&large, 16, number) >= 10, "{style:?}: {} rows", rows_with(&large, 16, number));
+            assert!(rows_with(&large, 16, number) > rows_with(&standard, 16, number), "{style:?}");
+        }
+        // The number alone, large, is nearly as tall as the icon.
+        assert!(rows_with(&battery_rgba(&Face { style: Style::Digits, large: true, ..face(85, Charge::Normal) }, &small), 16, white) >= 15);
+    }
+
+    #[test]
+    fn every_style_draws_something_at_every_size_in_both_themes() {
+        for size in [16, 20, 24, 32, 40] {
+            for look in [Look { size, ..DARK }, Look { size, ..LIGHT }] {
+                for style in Style::ALL {
+                    for charge in [Charge::Normal, Charge::Low, Charge::Charging, Charge::Offline] {
+                        for kind in [Kind::Mouse, Kind::Keyboard, Kind::Headset, Kind::Other] {
+                            let pixels = battery_rgba(&Face { level: 100, charge, style, large: true, kind }, &look);
+                            assert_eq!(pixels.len(), size as usize * size as usize * 4);
+                            assert!(pixels.chunks(4).any(|p| p[3] > 0), "{style:?} {charge:?} at {size}");
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn the_number_only_styles_say_whether_the_size_matters() {
+        assert!(Style::Battery.has_number() && Style::Ring.has_number());
+        assert!(!Style::Gauge.has_number() && !Style::Device.has_number());
+        assert_eq!(Kind::from_type("keypad"), Kind::Keyboard);
+        assert_eq!(Kind::from_type("mousemat"), Kind::Other);
+    }
+}
