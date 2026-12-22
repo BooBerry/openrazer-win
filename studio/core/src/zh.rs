@@ -962,4 +962,8 @@ pub const ZH: &[(&str, &str)] = &[
     ("Mica", "云母"),
     ("Windows 11's tinted backdrop behind the page, in either theme.", "页面后方的 Windows 11 着色背景，深色和浅色主题均可使用。"),
     ("Takes effect when Studio next starts.", "下次启动 Studio 时生效。"),
+    ("Lightning bolt", "闪电"),
+    ("Yellow outline", "黄色边框"),
+    ("While charging", "充电时"),
+    ("A bolt over the number, as razer-taskbar draws it, or a yellow outline that leaves the number whole.", "像 razer-taskbar 那样在数字上画一道闪电，或用黄色边框，让数字保持完整。"),
 ];

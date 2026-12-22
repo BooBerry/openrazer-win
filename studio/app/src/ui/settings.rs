@@ -317,7 +317,7 @@ fn tray(app: &mut App, ui: &mut egui::Ui, snap: &Snapshot) {
 /// The battery icons' style and number size, with a preview of them on the
 /// taskbar as it is now.
 fn icon_style(app: &mut App, g: &mut widgets::Group) {
-    use crate::trayart::{Backdrop, Full, Style};
+    use crate::trayart::{Backdrop, ChargeMark, Full, Style};
     let name = |style: Style| match style {
         Style::Battery => t("Battery with number"),
         Style::Digits => t("Number only"),
@@ -378,6 +378,16 @@ fn icon_style(app: &mut App, g: &mut widgets::Group) {
                 app.save_settings();
             }
         });
+        if style == Style::BatteryPlate {
+            let mut mark = app.settings.tray_icon_charge_mark;
+            let options = [(ChargeMark::Bolt, t("Lightning bolt").to_string()), (ChargeMark::Outline, t("Yellow outline").to_string())];
+            g.row(t("While charging"), t("A bolt over the number, as razer-taskbar draws it, or a yellow outline that leaves the number whole."), |ui| {
+                if widgets::segmented(ui, &options, &mut mark) {
+                    app.settings.tray_icon_charge_mark = mark;
+                    app.save_settings();
+                }
+            });
+        }
     } else {
         // The plates are coloured by charge already.
         let mut by_level = app.settings.tray_icon_by_level;
@@ -460,7 +470,7 @@ fn icon_preview(ui: &mut egui::Ui, look: crate::shell::IconLook) {
             let bg = if look.taskbar.dark { [32.0, 32.0, 32.0] } else { [243.0, 243.0, 243.0] };
             let mut pixels = vec![egui::Color32::from_rgb(bg[0] as u8, bg[1] as u8, bg[2] as u8); width * height];
             for (n, (level, charge, kind)) in samples.into_iter().enumerate() {
-                let icon = battery_rgba(&Face { level, charge, style: look.style, large: look.large, kind, by_level: look.by_level, full: look.full, backdrop: look.backdrop, typeface: look.typeface }, &look.taskbar);
+                let icon = battery_rgba(&Face { level, charge, style: look.style, large: look.large, kind, by_level: look.by_level, full: look.full, backdrop: look.backdrop, charge_mark: look.charge_mark, typeface: look.typeface }, &look.taskbar);
                 let left = pad + n * (size + gap);
                 for y in 0..size {
                     for x in 0..size {

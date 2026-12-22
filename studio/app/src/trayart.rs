@@ -91,6 +91,18 @@ pub enum Backdrop {
     Clear,
 }
 
+/// How the battery plate shows that it is charging: chosen in Settings.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum ChargeMark {
+    /// razer-taskbar's own: a yellow bolt across the lower right, over the
+    /// number's second digit.
+    #[default]
+    Bolt,
+    /// The outline and terminal turn yellow, and the number is left whole.
+    Outline,
+}
+
 /// The font of an icon's number, as chosen in Settings: a few presets, or
 /// any font installed on the computer.  Apart from the pixel digits these
 /// are read from Windows's Fonts folders when first used; none is shipped
@@ -475,6 +487,8 @@ pub struct Face {
     pub full: Full,
     /// What the plate styles are drawn on.
     pub backdrop: Backdrop,
+    /// How the battery plate shows it is charging.
+    pub charge_mark: ChargeMark,
     /// What the number is set in.
     pub typeface: Typeface,
 }
@@ -1111,19 +1125,36 @@ fn in_bolt(gx: isize, gy: isize) -> bool {
     }
 }
 
+/// The battery plate's outline while charging, when it says so instead of
+/// the bolt: yellow on a dark plate or taskbar, amber on a light one.
+const CHARGING_YELLOW: [u8; 4] = [247, 220, 40, 255];
+const CHARGING_AMBER: [u8; 4] = [214, 150, 0, 255];
+
 /// razer-taskbar's numeric icon, drawn on a 16 by 16 grid scaled to the
 /// icon: a terminal on top, a plate with an outline in the number's colour,
 /// the number filling it, and while charging a yellow bolt across the lower
 /// right, edged in black that cuts through what is under it.  On the
 /// see-through backdrop the edge is cut out of the icon instead, so the
-/// taskbar shows through it as through the rest.
+/// taskbar shows through it as through the rest.  Or, as chosen, the bolt
+/// is left out and the outline turns yellow, so the number stays whole.
 fn battery_plate(canvas: &mut Canvas, face: &Face, colours: &Ink) {
     let size = canvas.size;
     let unit = size as f32 / 16.0;
     // The pixel at grid position `v`.
     let at = |v: f32| (v * unit).round() as usize;
     let (body, ink) = plate_colours(face, colours);
-    let edge = if face.charge == Charge::Offline && face.backdrop != Backdrop::Clear { with_alpha(ink, 0.7) } else { ink };
+    let mut edge = if face.charge == Charge::Offline && face.backdrop != Backdrop::Clear { with_alpha(ink, 0.7) } else { ink };
+    let bolt = face.charge == Charge::Charging && face.charge_mark == ChargeMark::Bolt;
+    if face.charge == Charge::Charging && face.charge_mark == ChargeMark::Outline {
+        // Yellow on a dark ground; amber on a light one, where yellow all
+        // but vanishes into white.
+        let light_ground = match face.backdrop {
+            Backdrop::Dark => false,
+            Backdrop::Light => true,
+            Backdrop::Clear => colours.ink[0] < 128,
+        };
+        edge = if light_ground { CHARGING_AMBER } else { CHARGING_YELLOW };
+    }
     let line = at(1.0).max(1);
     // The terminal, half the body's width, a row tall.
     canvas.rect(at(6.0), 0, at(10.0) - at(6.0), line, edge);
@@ -1139,7 +1170,7 @@ fn battery_plate(canvas: &mut Canvas, face: &Face, colours: &Ink) {
     let pad = line;
     let (x, y, w, h) = (line + pad, top + line + pad, size - 2 * (line + pad), size - top - 2 * (line + pad));
     centred_number(canvas, &label(face), (x, y, w, h), face.large, ink);
-    if face.charge == Charge::Charging {
+    if bolt {
         let (yellow, border) = match face.backdrop {
             Backdrop::Clear if colours.ink[0] < 128 => ([215, 160, 0, 255], None),
             Backdrop::Clear => ([247, 241, 80, 255], None),
@@ -1280,7 +1311,7 @@ mod tests {
     const LIGHT: Look = Look { dark: false, apps_dark: false, accent: None, size: 24 };
 
     fn face(level: u8, charge: Charge) -> Face {
-        Face { level, charge, style: Style::Battery, large: false, kind: Kind::Mouse, by_level: false, full: Full::Number, backdrop: Backdrop::Dark, typeface: Typeface::PIXEL }
+        Face { level, charge, style: Style::Battery, large: false, kind: Kind::Mouse, by_level: false, full: Full::Number, backdrop: Backdrop::Dark, charge_mark: ChargeMark::Bolt, typeface: Typeface::PIXEL }
     }
 
     fn pixel(pixels: &[u8], size: usize, x: usize, y: usize) -> [u8; 4] {
@@ -1399,11 +1430,11 @@ mod tests {
                 for style in Style::ALL {
                     for charge in [Charge::Normal, Charge::Low, Charge::Charging, Charge::Offline] {
                         for kind in [Kind::Mouse, Kind::Keyboard, Kind::Headset, Kind::Other] {
-                            let pixels = battery_rgba(&Face { level: 100, charge, style, large: true, kind, by_level: true, full: Full::Battery, backdrop: Backdrop::Clear, typeface: Font::Arial.typeface(None) }, &look);
+                            let pixels = battery_rgba(&Face { level: 100, charge, style, large: true, kind, by_level: true, full: Full::Battery, backdrop: Backdrop::Clear, charge_mark: ChargeMark::Bolt, typeface: Font::Arial.typeface(None) }, &look);
                             assert!(pixels.chunks(4).any(|p| p[3] > 0), "{style:?} {charge:?} at {size} with options");
-                            let pixels = battery_rgba(&Face { level: 100, charge, style, large: false, kind, by_level: false, full: Full::Tick, backdrop: Backdrop::Light, typeface: Font::Impact.typeface(None) }, &look);
+                            let pixels = battery_rgba(&Face { level: 100, charge, style, large: false, kind, by_level: false, full: Full::Tick, backdrop: Backdrop::Light, charge_mark: ChargeMark::Bolt, typeface: Font::Impact.typeface(None) }, &look);
                             assert!(pixels.chunks(4).any(|p| p[3] > 0), "{style:?} {charge:?} at {size} with a tick");
-                            let pixels = battery_rgba(&Face { level: 3, charge, style, large: false, kind, by_level: false, full: Full::Number, backdrop: Backdrop::Dark, typeface: Typeface::PIXEL }, &look);
+                            let pixels = battery_rgba(&Face { level: 3, charge, style, large: false, kind, by_level: false, full: Full::Number, backdrop: Backdrop::Dark, charge_mark: ChargeMark::Bolt, typeface: Typeface::PIXEL }, &look);
                             assert_eq!(pixels.len(), size as usize * size as usize * 4);
                             assert!(pixels.chunks(4).any(|p| p[3] > 0), "{style:?} {charge:?} at {size}");
                         }
@@ -1446,6 +1477,30 @@ mod tests {
         // The outline follows the level, like the number.
         let half = battery_rgba(&Face { style: Style::BatteryPlate, ..face(50, Charge::Normal) }, &Look { size: 16, ..DARK });
         assert_eq!(pixel(&half, 16, 7, 0), [255, 214, 10, 255]);
+    }
+
+    #[test]
+    fn a_charging_battery_plate_can_turn_yellow_instead_of_taking_a_bolt() {
+        let icon = |backdrop, look: Look| {
+            battery_rgba(&Face { style: Style::BatteryPlate, backdrop, charge_mark: ChargeMark::Outline, ..face(60, Charge::Charging) }, &Look { size: 32, ..look })
+        };
+        let on_dark = icon(Backdrop::Dark, LIGHT);
+        // Terminal and outline yellow; no bolt, so the number is as it is
+        // when not charging.
+        assert_eq!(pixel(&on_dark, 32, 12, 0), CHARGING_YELLOW);
+        assert_eq!(pixel(&on_dark, 32, 0, 12), CHARGING_YELLOW);
+        assert_eq!(pixel(&on_dark, 32, 31, 12), CHARGING_YELLOW);
+        let resting = battery_rgba(&Face { style: Style::BatteryPlate, ..face(60, Charge::Normal) }, &Look { size: 32, ..LIGHT });
+        for y in 4..28 {
+            for x in 4..28 {
+                assert_eq!(pixel(&on_dark, 32, x, y), pixel(&resting, 32, x, y), "({x}, {y})");
+            }
+        }
+        // Amber where the ground is light: a light plate, or a light taskbar
+        // seen through.
+        assert_eq!(pixel(&icon(Backdrop::Light, DARK), 32, 0, 12), CHARGING_AMBER);
+        assert_eq!(pixel(&icon(Backdrop::Clear, LIGHT), 32, 0, 12), CHARGING_AMBER);
+        assert_eq!(pixel(&icon(Backdrop::Clear, DARK), 32, 0, 12), CHARGING_YELLOW);
     }
 
     #[test]

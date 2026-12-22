@@ -984,4 +984,8 @@ pub const RU: &[(&str, &str)] = &[
     ("Mica", "Mica"),
     ("Windows 11's tinted backdrop behind the page, in either theme.", "Тонированный фон Windows 11 за страницей, в любой теме."),
     ("Takes effect when Studio next starts.", "Вступит в силу при следующем запуске Studio."),
+    ("Lightning bolt", "Молния"),
+    ("Yellow outline", "Жёлтый контур"),
+    ("While charging", "Во время зарядки"),
+    ("A bolt over the number, as razer-taskbar draws it, or a yellow outline that leaves the number whole.", "Молния поверх числа, как рисует razer-taskbar, или жёлтый контур, который оставляет число целым."),
 ];

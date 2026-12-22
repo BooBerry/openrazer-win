@@ -30,7 +30,8 @@ uses [semantic versioning](https://semver.org/).
   tray icon (*Settings › Startup and tray › Battery icons*) now comes in
   thirteen styles: a battery with the number inside it, the number only, the
   number over a level bar, a bold number on a plate, razer-taskbar's
-  battery-shaped plate with its terminal and yellow charging bolt (each
+  battery-shaped plate with its terminal and a yellow charging bolt, or a
+  yellow outline that leaves the number whole (each
   plate dark, light or see-through to let Mica show), a tile, a ring, a battery gauge, an upright battery, an
   upright battery with four bars (also like razer-taskbar's), signal bars, a
   pie, or the device with a level bar. *Colour by charge* paints them from

@@ -102,6 +102,8 @@ pub struct Settings {
     pub tray_icon_full: crate::trayart::Full,
     /// What the plate styles are drawn on.
     pub tray_icon_backdrop: crate::trayart::Backdrop,
+    /// How the battery plate shows it is charging.
+    pub tray_icon_charge_mark: crate::trayart::ChargeMark,
     /// The font of their number.
     pub tray_icon_font: crate::trayart::Font,
     /// The file of the font chosen as the custom one.
@@ -156,6 +158,7 @@ impl Default for Settings {
             tray_icon_by_level: false,
             tray_icon_full: crate::trayart::Full::default(),
             tray_icon_backdrop: crate::trayart::Backdrop::default(),
+            tray_icon_charge_mark: crate::trayart::ChargeMark::default(),
             tray_icon_font: crate::trayart::Font::default(),
             tray_icon_custom_font: None,
             low_battery_warning: true,
