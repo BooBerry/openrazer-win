@@ -13,7 +13,9 @@ uses [semantic versioning](https://semver.org/).
   and switches with it within a few seconds, whether by hand, on Windows's
   schedule or through an app such as Auto Dark Mode. The window's title bar
   follows the theme. In the light theme the green is a darker shade, so that
-  text and links in it stay readable on white.
+  text and links in it stay readable on white, and the text is set in a
+  lighter weight of Segoe UI, which keeps dark text on light from looking
+  heavy and smudged.
 - **Mica.** On Windows 11 22H2 and later, a switch under Theme puts Windows's
   tinted Mica backdrop behind the page and the sidebar, in either theme;
   panels stay solid so what is on them reads as before. It takes effect when

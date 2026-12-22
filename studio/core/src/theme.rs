@@ -282,14 +282,21 @@ fn add_cjk(fonts: &mut FontDefinitions, load: &dyn Fn(&str) -> Option<Vec<u8>>) 
 
 /// Segoe UI if Windows has it, with egui's own fonts behind for anything it
 /// lacks (Cyrillic included); an icon family from Segoe's symbol fonts.
+///
+/// In the light theme the text is a step lighter: egui draws a glyph's soft
+/// edge darker than its coverage (a gamma of 0.55, which keeps light text on
+/// dark from looking thin), and that makes dark text on light heavy and
+/// smudged.  Call again after switching themes.
 pub fn install_fonts(ctx: &egui::Context) {
+    let light_theme = !palette().dark;
     let mut fonts = FontDefinitions::default();
     let fonts_dir = std::env::var_os("WINDIR")
         .map(|w| std::path::PathBuf::from(w).join("Fonts"))
         .unwrap_or_else(|| std::path::PathBuf::from(r"C:\Windows\Fonts"));
     let load = |name: &str| std::fs::read(fonts_dir.join(name)).ok();
 
-    if let Some(regular) = load("segoeui.ttf") {
+    let regular = if light_theme { load("segoeuisl.ttf").or_else(|| load("segoeui.ttf")) } else { load("segoeui.ttf") };
+    if let Some(regular) = regular {
         fonts.font_data.insert("segoe".into(), Arc::new(FontData::from_owned(regular)));
         fonts.families.entry(FontFamily::Proportional).or_default().insert(0, "segoe".into());
     }
@@ -308,7 +315,8 @@ pub fn install_fonts(ctx: &egui::Context) {
         fonts.families.insert(FontFamily::Name(family.into()), chain);
     };
     add_family("bold", &["seguisb.ttf", "segoeuib.ttf"]);
-    add_family("heavy", &["segoeuib.ttf", "seguisb.ttf"]);
+    // Headings: bold on dark, semibold on light, which looks as heavy there.
+    add_family("heavy", if light_theme { &["seguisb.ttf", "segoeuib.ttf"] } else { &["segoeuib.ttf", "seguisb.ttf"] });
     add_family("light", &["segoeuil.ttf", "segoeuisl.ttf"]);
     if let Some(icons) = load("SegoeIcons.ttf").or_else(|| load("segmdl2.ttf")) {
         fonts.font_data.insert("icons".into(), Arc::new(FontData::from_owned(icons)));

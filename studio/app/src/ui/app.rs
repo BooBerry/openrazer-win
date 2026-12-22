@@ -445,8 +445,14 @@ impl eframe::App for App {
         // so even in the tray, so that Auto follows Windows within seconds.
         let wanted = chosen_theme(&self.settings, self.see_through);
         if self.ui_theme != Some(wanted) {
+            let switched = self.ui_theme.is_some_and(|(light, _)| light != wanted.0);
             theme::set(wanted.0, wanted.1);
             theme::restyle(ctx);
+            // Each theme has its own weights of Segoe UI; the first frame has
+            // them already, from `theme::apply`.
+            if switched {
+                theme::install_fonts(ctx);
+            }
             if shell::window_theme(!wanted.0, wanted.1) {
                 self.ui_theme = Some(wanted);
             }
