@@ -227,6 +227,8 @@ impl Art {
         for shape in &shapes {
             let bounds = match &shape.geom {
                 Geom::Rect(rect) => *rect,
+                // A small LED's light carries well past it: keep all of it.
+                Geom::Dot(c, radius) if Art::small_led(*radius, unit) => Rect::from_center_size(*c, egui::Vec2::splat(radius * 9.0)),
                 Geom::Dot(c, radius) | Geom::Pixels(_, c, radius) => Rect::from_center_size(*c, vec2(radius * 2.0, radius * 2.0)),
                 Geom::Strip(points, _) => points.iter().fold(Rect::NOTHING, |r, p| r.union(Rect::from_min_max(*p, *p))),
                 Geom::Body => keep,
@@ -252,10 +254,17 @@ impl Art {
             shape.shift(by, trace.w, w, (x0, y0));
         }
         let bbox = [(l - x0) as f32, (t - y0) as f32, (r + 1 - x0) as f32, (b + 1 - y0) as f32];
-        let vivid = shapes.iter().map(|s| matches!(s.geom, Geom::Pixels(..))).collect();
+        // Lit at full strength on the body: traced lights, and small LEDs,
+        // which would otherwise be a faint tint too small to see.
+        let vivid = shapes.iter().map(|s| matches!(s.geom, Geom::Pixels(..)) || matches!(s.geom, Geom::Dot(_, radius) if Art::small_led(radius, unit))).collect();
         let mut art = Art { w, h, owner: vec![0; w * h], glow: vec![0; w * h], lines, body, bbox, shapes, photo, variant, unit, vivid, board: None };
         art.light_up();
         art
+    }
+
+    /// An LED drawn as a small dot, rather than a spot such as a logo.
+    fn small_led(radius: f32, unit: f32) -> bool {
+        radius < unit * 0.25
     }
 
     /// Work out which shape lights each pixel, and how much.
@@ -294,7 +303,12 @@ impl Art {
             // How far past its edge a shape's light carries.
             let (bounds, reach) = match &shape.geom {
                 Geom::Rect(rect) => (*rect, (unit * 0.1).max(1.5)),
-                Geom::Dot(centre, radius) => (Rect::from_center_size(*centre, vec2(radius * 2.0, radius * 2.0)), radius * 1.1),
+                // A small LED on an edge -- a mousepad's, a dock's, a light
+                // bar's -- lights the surface round it well past its own size,
+                // as the mice's do; a large spot, such as a logo, only its rim.
+                Geom::Dot(centre, radius) => {
+                    (Rect::from_center_size(*centre, vec2(radius * 2.0, radius * 2.0)), if Self::small_led(*radius, unit) { radius * 3.5 } else { radius * 1.1 })
+                }
                 Geom::Strip(points, width) => {
                     let mut rect = Rect::NOTHING;
                     for p in points {

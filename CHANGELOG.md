@@ -70,6 +70,10 @@ uses [semantic versioning](https://semver.org/).
 
 ### Fixed
 
+- **Mousepads and docks light up like the mice.** Their LEDs, drawn as small
+  dots round the edge, now glow over the pad and past its edge as a mouse's
+  lights do, instead of showing as faint specks; so do light bars and
+  underglow drawn the same way.
 - A maximized Studio window sent to the tray came back at its smaller size;
   it now comes back maximized.
 
