@@ -966,4 +966,8 @@ pub const ZH: &[(&str, &str)] = &[
     ("Yellow outline", "黄色边框"),
     ("While charging", "充电时"),
     ("A bolt over the number, as razer-taskbar draws it, or a yellow outline that leaves the number whole.", "像 razer-taskbar 那样在数字上画一道闪电，或用黄色边框，让数字保持完整。"),
+    ("Show charging at once", "立即显示充电"),
+    ("Reads whether each device is charging every 2 seconds, rather than with its battery level every 30, so docking, plugging in or lifting a device shows within seconds.", "每 2 秒读取一次各设备是否在充电，而不是每 30 秒随电量一起读取，因此放上底座、插上线缆或拿起设备会在几秒内显示。"),
+    ("Each read is one small report. A device that does not answer, such as a wireless one asleep, is asked every 30 seconds until it does.", "每次读取只是一个小报告。没有回应的设备（例如休眠中的无线设备）会每 30 秒询问一次，直到它回应。"),
+    ("Not yet measured: whether being asked this often costs a wireless mouse battery, or keeps it from going to sleep. If your mouse stops sleeping or drains faster, switch it off.", "尚未测量：如此频繁的询问是否会消耗无线鼠标的电量，或使其无法休眠。如果鼠标不再休眠或耗电更快，请将其关闭。"),
 ];

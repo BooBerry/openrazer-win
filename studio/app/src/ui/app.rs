@@ -161,6 +161,7 @@ impl App {
     pub fn new(cc: &eframe::CreationContext<'_>, background: bool, see_through: bool) -> App {
         let settings = Settings::load();
         openrazer_studio_core::i18n::set(settings.language);
+        crate::worker::set_fast_charging(settings.fast_charging);
         let (light, mica) = chosen_theme(&settings, see_through);
         theme::set(light, mica);
         theme::apply(&cc.egui_ctx);

@@ -988,4 +988,8 @@ pub const RU: &[(&str, &str)] = &[
     ("Yellow outline", "Жёлтый контур"),
     ("While charging", "Во время зарядки"),
     ("A bolt over the number, as razer-taskbar draws it, or a yellow outline that leaves the number whole.", "Молния поверх числа, как рисует razer-taskbar, или жёлтый контур, который оставляет число целым."),
+    ("Show charging at once", "Сразу показывать зарядку"),
+    ("Reads whether each device is charging every 2 seconds, rather than with its battery level every 30, so docking, plugging in or lifting a device shows within seconds.", "Проверяет, заряжается ли каждое устройство, каждые 2 секунды, а не вместе с уровнем заряда раз в 30, поэтому установка в док, подключение кабеля или снятие с зарядки видны за секунды."),
+    ("Each read is one small report. A device that does not answer, such as a wireless one asleep, is asked every 30 seconds until it does.", "Каждая проверка — один небольшой запрос. Устройство, которое не отвечает (например, беспроводное во сне), опрашивается раз в 30 секунд, пока не ответит."),
+    ("Not yet measured: whether being asked this often costs a wireless mouse battery, or keeps it from going to sleep. If your mouse stops sleeping or drains faster, switch it off.", "Пока не измерено, тратит ли такой частый опрос заряд беспроводной мыши и не мешает ли ей засыпать. Если мышь перестала засыпать или быстрее разряжается, выключите."),
 ];

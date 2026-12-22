@@ -69,12 +69,14 @@ uses [semantic versioning](https://semver.org/).
 
 ### Fixed
 
-- **Charging shows within seconds.** Docking, plugging in or lifting a
-  device used to take up to half a minute to show as charging or not, as
-  the charge was read every 30 seconds; the charging state is now read every
-  2 seconds on its own, and the level with it when it changes. A device that
-  does not answer, such as a wireless one asleep, is asked every 30 seconds
-  as before.
+- **Charging can show within seconds (experimental).** Docking, plugging in
+  or lifting a device takes up to half a minute to show as charging or not,
+  as the charge is read every 30 seconds. *Settings › Experimental › Show
+  charging at once* reads the charging state every 2 seconds on its own, and
+  the level as soon as it changes; a device that does not answer, such as a
+  wireless one asleep, is asked every 30 seconds until it does. It is off
+  by default until it is known whether being asked that often costs a
+  wireless mouse battery or keeps it awake.
 - **Sharper text, and no smudged text in the light theme.** Studio is built
   on a newer version of egui, the toolkit that draws it, which snaps letters
   to the screen's pixels and draws dark text on a light page at its true

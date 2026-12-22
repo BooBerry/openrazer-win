@@ -700,6 +700,18 @@ fn experimental(app: &mut App, ui: &mut egui::Ui, snap: &Snapshot) {
         app.settings.osd = on;
         app.save_settings();
     }
+    let mut fast = app.settings.fast_charging;
+    let (standing, state) = if fast { (Standing::On, t("On")) } else { (Standing::Off, t("Off")) };
+    let (flipped, ()) = widgets::switched_group(ui, t("Show charging at once"), standing, state, Some(&mut fast), |g| {
+        g.intro(t("Reads whether each device is charging every 2 seconds, rather than with its battery level every 30, so docking, plugging in or lifting a device shows within seconds."));
+        g.note(t("Each read is one small report. A device that does not answer, such as a wireless one asleep, is asked every 30 seconds until it does."));
+        g.warning(t("Not yet measured: whether being asked this often costs a wireless mouse battery, or keeps it from going to sleep. If your mouse stops sleeping or drains faster, switch it off."));
+    });
+    if flipped {
+        app.settings.fast_charging = fast;
+        crate::worker::set_fast_charging(fast);
+        app.save_settings();
+    }
     mouse_dock(app, ui, snap);
 }
 

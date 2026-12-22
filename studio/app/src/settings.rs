@@ -121,6 +121,9 @@ pub struct Settings {
     /// Show a mouse's DPI and profile changes on screen for a moment
     /// (issue #60). An experiment, so off unless switched on.
     pub osd: bool,
+    /// Read devices' charging state every two seconds rather than with the
+    /// battery level every thirty. An experiment, so off unless switched on.
+    pub fast_charging: bool,
     /// Where the window was when last seen; none until it has been opened.
     pub window: Option<WindowPlace>,
     /// How wide the navigation column was dragged to; none for its own width.
@@ -168,6 +171,7 @@ impl Default for Settings {
             low_battery_popup_seconds: 10,
             low_battery_system_notification: false,
             osd: false,
+            fast_charging: false,
             window: None,
             nav_width: None,
             device_order: Vec::new(),
