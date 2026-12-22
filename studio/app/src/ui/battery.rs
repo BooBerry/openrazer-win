@@ -190,15 +190,15 @@ fn window(ctx: &egui::Context, warning: &Warning) -> bool {
         builder = builder.with_position(at);
     }
     let mut clicked = false;
-    ctx.show_viewport_immediate(egui::ViewportId::from_hash_of("low-battery"), builder, |ctx, _| {
+    ctx.show_viewport_immediate(egui::ViewportId::from_hash_of("low-battery"), builder, |root, _| {
         shell::round_corners(&caption);
+        let whole = root.ctx().content_rect();
         let frame = Frame::new().fill(theme::surface()).stroke(Stroke::new(1.0_f32, theme::border_hi())).inner_margin(Margin { left: 22, right: 18, top: 0, bottom: 0 });
-        egui::CentralPanel::default().frame(frame).show(ctx, |ui| {
-            let whole = ctx.screen_rect();
+        egui::CentralPanel::default().frame(frame).show(root, |ui| {
             let colour = if warning.level < 20.0 { theme::danger() } else { theme::warn() };
             let bar = Rect::from_min_size(whole.min + vec2(8.0, 16.0), vec2(3.0, whole.height() - 32.0));
             ui.painter().rect_filled(bar, CornerRadius::same(2), colour);
-            let response = ui.interact(whole, ui.id().with("close"), Sense::click());
+            let response = ui.interact(whole, ui.scope_id().with("close"), Sense::click());
             clicked = response.on_hover_cursor(egui::CursorIcon::PointingHand).on_hover_text(t("Click to close")).clicked();
             ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
                 ui.spacing_mut().item_spacing.x = theme::GAP;

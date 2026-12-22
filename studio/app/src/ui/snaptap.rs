@@ -53,7 +53,7 @@ pub fn panel(app: &mut App, ui: &mut egui::Ui, device: &Device, snap: &Snapshot)
         return;
     }
     let status = &snap.snaptap;
-    let confirming = egui::Id::new("snaptap-confirm");
+    let confirming = egui::Id::unique("snaptap-confirm");
     let mut switched = None;
     let mut on = status["enabled"] == true;
     let known = status.is_object();
@@ -76,7 +76,9 @@ pub fn panel(app: &mut App, ui: &mut egui::Ui, device: &Device, snap: &Snapshot)
         switched = Some(on);
     }
     match switched {
-        Some(true) if status["acknowledged"] != true => ui.ctx().data_mut(|data| data.insert_temp(confirming, true)),
+        Some(true) if status["acknowledged"] != true => {
+            ui.ctx().data_mut(|data| data.insert_temp(confirming, true));
+        }
         Some(on) => app.send(Command::SnapTap(json!({ "enabled": on }))),
         None => {}
     }
@@ -229,8 +231,8 @@ const HINT_SECONDS: f64 = 2.5;
 fn pair_rows(app: &mut App, ui: &mut egui::Ui, status: &Value) {
     let keys = strings(&status["keys"]);
     let ctx = ui.ctx().clone();
-    let listen_id = egui::Id::new("snaptap-listen");
-    let hint_id = egui::Id::new("snaptap-hint");
+    let listen_id = egui::Id::unique("snaptap-listen");
+    let hint_id = egui::Id::unique("snaptap-hint");
     let now = ctx.input(|i| i.time);
     let mut listen: Listen = ctx.data(|data| data.get_temp(listen_id)).unwrap_or_default();
     let mut hint: Option<Hint> = ctx.data(|data| data.get_temp::<Option<Hint>>(hint_id)).flatten().filter(|hint| hint.until > now);
@@ -359,7 +361,7 @@ struct Draft {
 
 fn deny_rows(app: &mut App, ui: &mut egui::Ui, status: &Value, error: Option<&str>) {
     let denied = strings(&status["deny"]);
-    let id = egui::Id::new("snaptap-draft");
+    let id = egui::Id::unique("snaptap-draft");
     let mut draft: Draft = ui.ctx().data(|data| data.get_temp(id)).unwrap_or_default();
     // Gone once the list has it, as the daemon keeps it.
     if draft.adding && denied.contains(&draft.text.trim().to_lowercase()) {
@@ -423,7 +425,7 @@ fn deny_rows(app: &mut App, ui: &mut egui::Ui, status: &Value, error: Option<&st
 fn warning_dialog(app: &mut App, ui: &mut egui::Ui, confirming: egui::Id) {
     let mut close = false;
     let frame = Frame::new().fill(theme::surface()).stroke(Stroke::new(1.0_f32, theme::border_hi())).corner_radius(CornerRadius::same(theme::RADIUS)).shadow(theme::shadow()).inner_margin(Margin::same(20));
-    let modal = egui::Modal::new(egui::Id::new("snaptap-warning")).frame(frame).show(ui.ctx(), |ui| {
+    let modal = egui::Modal::new(egui::Id::unique("snaptap-warning")).frame(frame).show(ui.ctx(), |ui| {
         ui.set_width(460.0);
         ui.spacing_mut().item_spacing = vec2(theme::SPACING, 10.0);
         ui.label(RichText::new(t("Before you turn on Snap Tap")).font(theme::bold(17.0)).color(theme::text()));

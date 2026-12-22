@@ -290,7 +290,8 @@ const SET_SIZE: f32 = 96.0;
 /// changes, and the numbers are few.  None if the font cannot be read.
 fn set_in(typeface: Typeface, text: &str) -> Option<std::sync::Arc<Set>> {
     typeface.0?;
-    use egui::epaint::text::{FontData, FontDefinitions, FontFamily, Fonts};
+    use egui::epaint::text::{FontData, FontDefinitions, FontFamily, Fonts, TextOptions};
+    use egui::epaint::FontColorTransferFunction;
     use std::collections::HashMap;
     use std::sync::{Arc, Mutex, OnceLock};
     type Cache = (HashMap<Typeface, Option<Fonts>>, HashMap<(Typeface, String), Option<Arc<Set>>>);
@@ -300,23 +301,42 @@ fn set_in(typeface: Typeface, text: &str) -> Option<std::sync::Arc<Set>> {
     if let Some(set) = sets.get(&(typeface, text.to_string())) {
         return set.clone();
     }
-    let fonts = fonts
-        .entry(typeface)
-        .or_insert_with(|| {
+    let fonts = fonts.entry(typeface).or_insert_with(|| {
             // A file that is no font is left to the pixel digits.
             let bytes = std::fs::read(typeface.path()?).ok()?;
             font_ok(&bytes)?;
             let mut definitions = FontDefinitions::empty();
             definitions.font_data.insert("face".into(), Arc::new(FontData::from_owned(bytes)));
             definitions.families.insert(FontFamily::Proportional, vec!["face".into()]);
-            Some(Fonts::new(1.0, 2048, definitions))
-        })
-        .clone();
-    let set = fonts.and_then(|fonts| {
-        let galley = fonts.layout_no_wrap(text.to_string(), egui::FontId::proportional(SET_SIZE), egui::Color32::WHITE);
+            // The glyphs' plain coverage, which the icon is drawn from: no
+            // ramp for dark or light text, no snapping to pixels at a size
+            // the glyph is never shown at, one copy of each glyph.
+            let options = TextOptions {
+                color_transfer_function: FontColorTransferFunction::Off,
+                font_hinting: false,
+                subpixel_binning: false,
+                ..TextOptions::default()
+            };
+            Some(Fonts::new(options, definitions))
+        });
+    let set = fonts.as_mut().and_then(|fonts| {
+        let galley = fonts.with_pixels_per_point(1.0).layout_no_wrap(text.to_string(), egui::FontId::proportional(SET_SIZE), egui::Color32::WHITE);
         let atlas = fonts.image();
+        let [atlas_w, _] = atlas.resolution();
+        let atlas = atlas.pixels();
         // Each glyph's ink, where it sits: then cropped to all of them.
-        let glyphs: Vec<_> = galley.rows.iter().flat_map(|row| row.glyphs.iter()).filter(|g| !g.uv_rect.is_nothing()).collect();
+        let glyphs: Vec<_> = galley
+            .rows
+            .iter()
+            .flat_map(|placed| {
+                placed.row.glyphs.iter().map(move |g| {
+                    let mut g = *g;
+                    g.pos += placed.pos.to_vec2();
+                    g
+                })
+            })
+            .filter(|g| !g.uv_rect.is_nothing())
+            .collect();
         let left = glyphs.iter().map(|g| g.pos.x + g.uv_rect.offset.x).fold(f32::MAX, f32::min);
         let top = glyphs.iter().map(|g| g.pos.y + g.uv_rect.offset.y).fold(f32::MAX, f32::min);
         let right = glyphs.iter().map(|g| g.pos.x + g.uv_rect.offset.x + g.uv_rect.size.x).fold(f32::MIN, f32::max);
@@ -335,7 +355,7 @@ fn set_in(typeface: Typeface, text: &str) -> Option<std::sync::Arc<Set>> {
                     let (x, y) = (x0 + u - u0, y0 + v - v0);
                     if x < w && y < h {
                         let c = &mut cover[y * w + x];
-                        *c = c.max(atlas.pixels[v * atlas.size[0] + u]);
+                        *c = c.max(f32::from(atlas[v * atlas_w + u].a()) / 255.0);
                     }
                 }
             }

@@ -70,7 +70,7 @@ pub fn page(app: &mut App, ui: &mut egui::Ui, snap: &Snapshot) {
                     ui.allocate_ui_with_layout(vec2(tile, 0.0), egui::Layout::top_down(egui::Align::Min), |ui| {
                         ui.set_width(tile);
                         ui.spacing_mut().item_spacing.x = theme::SPACING;
-                        dropped = card(app, ui, device, snap, egui::Id::new(("home-row", r, columns)), r * columns + c).or(dropped);
+                        dropped = card(app, ui, device, snap, egui::Id::unique(("home-row", r, columns)), r * columns + c).or(dropped);
                     });
                 }
             });
@@ -283,7 +283,7 @@ fn card(app: &mut App, ui: &mut egui::Ui, device: &Device, snap: &Snapshot, row:
             });
             // The handle to drag the card by: the picture and the controls
             // below take their own clicks and drags, the name only clicks.
-            let handle = ui.interact(who.response.rect, egui::Id::new(("home-card-drag", &serial)), Sense::drag());
+            let handle = ui.interact(who.response.rect, egui::Id::unique(("home-card-drag", &serial)), Sense::drag());
             if handle.drag_started() {
                 handle.dnd_set_drag_payload(super::order::Dragged(index));
             }
@@ -321,12 +321,12 @@ fn card(app: &mut App, ui: &mut egui::Ui, device: &Device, snap: &Snapshot, row:
         });
     // Another card dropped on this one goes before it or after it, by the
     // half it is over; a line in the gap shows which.
-    let target = ui.interact(card.response.rect, egui::Id::new(("home-card-drop", &serial)), Sense::hover());
+    let target = ui.interact(card.response.rect, egui::Id::unique(("home-card-drop", &serial)), Sense::hover());
     let rect = target.rect;
     let after = ui.ctx().pointer_interact_pos().is_some_and(|p| p.x > rect.center().x);
     if target.dnd_hover_payload::<super::order::Dragged>().is_some() {
         let x = if after { rect.right() + theme::GAP / 2.0 } else { rect.left() - theme::GAP / 2.0 };
-        ui.painter().with_clip_rect(ui.ctx().screen_rect()).vline(x, rect.y_range(), Stroke::new(2.0_f32, theme::accent()));
+        ui.painter().with_clip_rect(ui.ctx().content_rect()).vline(x, rect.y_range(), Stroke::new(2.0_f32, theme::accent()));
     }
     target.dnd_release_payload::<super::order::Dragged>().map(|dragged| (dragged.0, index + usize::from(after)))
 }

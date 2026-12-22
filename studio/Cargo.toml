@@ -10,8 +10,8 @@ repository = "https://github.com/Ar4ikov/openrazer-win"
 publish = false
 
 [workspace.dependencies]
-eframe = { version = "0.31", default-features = false, features = ["glow", "default_fonts", "accesskit"] }
-egui = "0.31"
+eframe = { version = "0.38", default-features = false, features = ["glow", "default_fonts", "accesskit"] }
+egui = "0.38"
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 winreg = "0.56"

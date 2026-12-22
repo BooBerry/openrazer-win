@@ -425,7 +425,7 @@ fn icon_font(app: &mut App, g: &mut widgets::Group) {
     let mut picked = None;
     g.row(t("Custom font"), t("Any font installed on this computer. Until one is chosen, the pixel digits are used."), |ui| {
         widgets::select(ui, "tray-icon-custom-font", shown, 260.0, |ui| {
-            let id = egui::Id::new("tray-icon-font-filter");
+            let id = egui::Id::unique("tray-icon-font-filter");
             let mut filter = ui.data(|d| d.get_temp::<String>(id)).unwrap_or_default();
             ui.add(egui::TextEdit::singleline(&mut filter).hint_text(t("Search")).desired_width(f32::INFINITY));
             ui.data_mut(|d| d.insert_temp(id, filter.clone()));
@@ -451,7 +451,7 @@ fn icon_preview(ui: &mut egui::Ui, look: crate::shell::IconLook) {
     let size = look.taskbar.size.clamp(16, 64) as usize;
     let (pad, gap) = (size / 2, size / 2);
     let (width, height) = (2 * pad + samples.len() * size + (samples.len() - 1) * gap, size + 2 * pad);
-    let id = egui::Id::new("tray-icon-preview");
+    let id = egui::Id::unique("tray-icon-preview");
     let key = format!("{look:?}");
     let cached = ui.ctx().data(|d| d.get_temp::<(String, egui::TextureHandle)>(id));
     let texture = match cached {
@@ -471,7 +471,7 @@ fn icon_preview(ui: &mut egui::Ui, look: crate::shell::IconLook) {
                     }
                 }
             }
-            let image = egui::ColorImage { size: [width, height], pixels };
+            let image = egui::ColorImage::new([width, height], pixels);
             let texture = ui.ctx().load_texture("tray-icon-preview", image, egui::TextureOptions::NEAREST);
             ui.ctx().data_mut(|d| d.insert_temp(id, (key, texture.clone())));
             texture
@@ -644,7 +644,7 @@ fn maintenance(app: &mut App, ui: &mut egui::Ui, snap: &Snapshot) {
 fn danger(app: &mut App, ui: &mut egui::Ui, installed: Option<&install::Installed>) {
     widgets::danger_group(ui, t("Danger zone"), |g| {
         g.row(t("Reset Studio's settings"), t("The library of macros, app links and window settings. Devices, profiles and key bindings are kept by the daemon and stay."), |ui| {
-            let confirm = ui.ctx().data(|d| d.get_temp::<bool>(egui::Id::new("reset-confirm"))).unwrap_or(false);
+            let confirm = ui.ctx().data(|d| d.get_temp::<bool>(egui::Id::unique("reset-confirm"))).unwrap_or(false);
             let text = if confirm { t("Click again to reset") } else { t("Reset…") };
             if ui.add(Button::danger(text).icon(icon::DELETE)).clicked() {
                 if confirm {
@@ -654,7 +654,7 @@ fn danger(app: &mut App, ui: &mut egui::Ui, installed: Option<&install::Installe
                     theme::install_fonts(ui.ctx());
                     app.toast(t("Studio's settings were reset"), false);
                 }
-                ui.ctx().data_mut(|d| d.insert_temp(egui::Id::new("reset-confirm"), !confirm));
+                ui.ctx().data_mut(|d| d.insert_temp(egui::Id::unique("reset-confirm"), !confirm));
             }
         });
         if let Some(installed) = installed {

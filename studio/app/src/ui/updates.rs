@@ -310,13 +310,13 @@ fn rich(ui: &mut egui::Ui, spans: &[Span]) {
         }
         at += length;
     }
-    let galley = ui.fonts(|f| f.layout_job(job));
+    let galley = ui.fonts_mut(|f| f.layout_job(job));
     let (rect, response) = ui.allocate_exact_size(galley.size(), if links.is_empty() { Sense::hover() } else { Sense::click() });
     if ui.is_rect_visible(rect) {
         ui.painter().galley(rect.min, galley.clone(), theme::text());
     }
     if let Some(pointer) = response.hover_pos() {
-        let index = galley.cursor_from_pos(pointer - rect.min).ccursor.index;
+        let index = galley.cursor_from_pos(pointer - rect.min).index.0;
         if let Some((_, link)) = links.iter().find(|(range, _)| range.contains(&index)) {
             ui.ctx().set_cursor_icon(egui::CursorIcon::PointingHand);
             if response.clicked() {

@@ -653,7 +653,7 @@ fn pressed_cells(ui: &egui::Ui, art: &Art, serial: &str, down: &mut Vec<u16>, ty
     // Tab moves the focus, and could land it in a layer's name: a key played
     // on the keyboard must not leave the preview deaf until the next click.
     let tabbed = ui.input(|i| i.events.iter().any(|e| matches!(e, egui::Event::Key { key: egui::Key::Tab, pressed: true, .. })));
-    if tabbed && !*typing && ui.ctx().wants_keyboard_input() {
+    if tabbed && !*typing && ui.ctx().egui_wants_keyboard_input() {
         ui.ctx().memory_mut(|m| {
             if let Some(id) = m.focused() {
                 m.surrender_focus(id);
@@ -661,7 +661,7 @@ fn pressed_cells(ui: &egui::Ui, art: &Art, serial: &str, down: &mut Vec<u16>, ty
         });
     }
     // Typing a layer's name is not playing the keyboard.
-    *typing = ui.ctx().wants_keyboard_input() && !tabbed;
+    *typing = ui.ctx().egui_wants_keyboard_input() && !tabbed;
     let focused = ui.input(|i| i.focused);
     let pressed = keys_pressed(down);
     // The macro keys and the dial, which only the daemon hears of.
@@ -764,7 +764,7 @@ fn layers_panel(app: &mut App, ui: &mut egui::Ui, serial: &str, fallback: Color3
                 for kind in Kind::ALL {
                     if widgets::option(ui, false, kind.label()).on_hover_text(kind.hint()).clicked() {
                         added = Some(kind);
-                        ui.close_menu();
+                        ui.close();
                     }
                 }
             });
@@ -902,7 +902,7 @@ fn keys_panel(app: &mut App, ui: &mut egui::Ui, serial: &str, caps: &Value, art:
                             let mut merged = current.clone();
                             merged.extend(cells);
                             set = Some(merged.into_iter().collect());
-                            ui.close_menu();
+                            ui.close();
                         }
                     }
                 });

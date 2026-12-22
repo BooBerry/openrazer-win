@@ -147,7 +147,8 @@ impl Setup {
 }
 
 impl eframe::App for Setup {
-    fn update(&mut self, ctx: &egui::Context, _frame: &mut eframe::Frame) {
+    fn ui(&mut self, root: &mut egui::Ui, _frame: &mut eframe::Frame) {
+        let ctx = &root.ctx().clone();
         if let Page::Working(what) = self.page {
             // A file half way through being replaced is not something to walk away from.
             if ctx.input(|i| i.viewport().close_requested()) {
@@ -181,21 +182,20 @@ impl eframe::App for Setup {
         if let Some((path, frames)) = self.capture.as_mut() {
             *frames += 1;
             if *frames == 20 {
-                ctx.send_viewport_cmd(egui::ViewportCommand::Screenshot(Default::default()));
-            }
-            let shot = ctx.input(|i| i.raw.events.iter().find_map(|e| if let egui::Event::Screenshot { image, .. } = e { Some(image.clone()) } else { None }));
-            if let Some(image) = shot {
-                let bytes: Vec<u8> = image.pixels.iter().flat_map(|p| p.to_array()).collect();
-                if let Some(buffer) = image::RgbaImage::from_raw(image.size[0] as u32, image.size[1] as u32, bytes) {
-                    let _ = buffer.save(&*path);
-                }
-                std::process::exit(0);
+                let path = path.clone();
+                ctx.send_viewport_cmd(egui::ViewportCommand::Screenshot(egui::ScreenshotCallback::new(move |image| {
+                    let bytes: Vec<u8> = image.pixels().iter().flat_map(|p| p.to_array()).collect();
+                    if let Some(buffer) = image::RgbaImage::from_raw(image.resolution()[0] as u32, image.resolution()[1] as u32, bytes) {
+                        let _ = buffer.save(&path);
+                    }
+                    std::process::exit(0);
+                })));
             }
             ctx.request_repaint();
         }
 
         // Who we are, along the top.
-        egui::TopBottomPanel::top("header").exact_height(76.0).show_separator_line(true).frame(Frame::new().fill(theme::nav()).inner_margin(Margin::symmetric(24, 0))).show(ctx, |ui| {
+        egui::Panel::top("header").exact_size(76.0).show_separator_line(true).frame(Frame::new().fill(theme::nav()).inner_margin(Margin::symmetric(24, 0))).show(root, |ui| {
             ui.horizontal_centered(|ui| {
                 ui.spacing_mut().item_spacing.x = 12.0;
                 let (rect, _) = ui.allocate_exact_size(vec2(36.0, 36.0), Sense::hover());
@@ -209,10 +209,10 @@ impl eframe::App for Setup {
             });
         });
         // What to do next, along the bottom, the main action on the right.
-        egui::TopBottomPanel::bottom("footer").exact_height(64.0).show_separator_line(true).frame(Frame::new().fill(theme::nav()).inner_margin(Margin::symmetric(24, 0))).show(ctx, |ui| {
+        egui::Panel::bottom("footer").exact_size(64.0).show_separator_line(true).frame(Frame::new().fill(theme::nav()).inner_margin(Margin::symmetric(24, 0))).show(root, |ui| {
             ui.horizontal_centered(|ui| self.footer(ui));
         });
-        egui::CentralPanel::default().frame(Frame::new().fill(theme::bg()).inner_margin(Margin { left: 24, right: 24, top: 20, bottom: 0 })).show(ctx, |ui| {
+        egui::CentralPanel::default().frame(Frame::new().fill(theme::bg()).inner_margin(Margin { left: 24, right: 24, top: 20, bottom: 0 })).show(root, |ui| {
             egui::ScrollArea::vertical().auto_shrink([false, false]).show(ui, |ui| {
                 ui.spacing_mut().item_spacing.y = 12.0;
                 match self.page.clone() {

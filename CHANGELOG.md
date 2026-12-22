@@ -68,6 +68,10 @@ uses [semantic versioning](https://semver.org/).
 
 ### Fixed
 
+- **Sharper text, and no smudged text in the light theme.** Studio is built
+  on a newer version of egui, the toolkit that draws it, which snaps letters
+  to the screen's pixels and draws dark text on a light page at its true
+  weight instead of thickening it as it must for light text on dark.
 - **Mousepads and docks light up like the mice.** Their LEDs, drawn as small
   dots round the edge, now glow over the pad and past its edge as a mouse's
   lights do, instead of showing as faint specks; so do light bars and

@@ -45,7 +45,7 @@ pub fn icon(ui: &mut Ui, glyph: &str, size: f32, colour: Color32) -> Response {
 pub fn galley(ui: &Ui, text: &str, font: FontId, colour: Color32, spacing: f32) -> Arc<Galley> {
     let mut job = LayoutJob::default();
     job.append(text, 0.0, TextFormat { font_id: font, color: colour, extra_letter_spacing: spacing, valign: Align::Center, ..Default::default() });
-    ui.fonts(|f| f.layout_job(job))
+    ui.fonts_mut(|f| f.layout_job(job))
 }
 
 /// `text` on one line, cut short with an ellipsis past `width`.
@@ -53,7 +53,7 @@ pub fn galley_fit(ui: &Ui, text: &str, font: FontId, colour: Color32, width: f32
     let mut job = LayoutJob::default();
     job.append(text, 0.0, TextFormat { font_id: font, color: colour, valign: Align::Center, ..Default::default() });
     job.wrap = TextWrapping::truncate_at_width(width.max(8.0));
-    ui.fonts(|f| f.layout_job(job))
+    ui.fonts_mut(|f| f.layout_job(job))
 }
 
 /// SMALL CAPITALS, spaced out: the title of a panel or a group.
@@ -700,7 +700,7 @@ fn two_lines(ui: &Ui, text: &str, size: f32, colour: Color32, width: f32) -> Arc
     let mut job = LayoutJob::default();
     job.append(text, 0.0, TextFormat { font_id: theme::body(size), color: colour, ..Default::default() });
     job.wrap = TextWrapping { max_width: width.max(8.0), max_rows: 2, break_anywhere: false, overflow_character: Some('…') };
-    ui.fonts(|f| f.layout_job(job))
+    ui.fonts_mut(|f| f.layout_job(job))
 }
 
 fn tile_grid(ui: &mut Ui, tiles: &[Tile]) -> Option<usize> {
@@ -717,7 +717,7 @@ fn tile_grid(ui: &mut Ui, tiles: &[Tile]) -> Option<usize> {
             for (column, tile) in chunk.iter().enumerate() {
                 let index = line * per_line + column;
                 let r = Rect::from_min_size(rect.min + vec2(column as f32 * (tile_w + gap), 0.0), vec2(tile_w, height));
-                let response = ui.interact(r, ui.id().with(("tile", index)), Sense::click());
+                let response = ui.interact(r, ui.scope_id().with(("tile", index)), Sense::click());
                 let hovered = response.hovered();
                 let edge = if hovered { theme::border_hi() } else { theme::border() };
                 ui.painter().rect(r, CornerRadius::same(RADIUS), if hovered { theme::surface_hover() } else { theme::surface() }, Stroke::new(1.0_f32, edge), StrokeKind::Inside);
@@ -1084,12 +1084,14 @@ pub fn menu_button<R>(ui: &mut Ui, glyph: &str, text: &str, add: impl FnOnce(&mu
     ui.scope(|ui| {
         ui.spacing_mut().button_padding = vec2(10.0, 4.0);
         let button = egui::Button::new(job).min_size(vec2(0.0, CONTROL_H_SM));
-        egui::menu::menu_custom_button(ui, button, |ui| {
-            ui.set_min_width(220.0);
-            ui.spacing_mut().item_spacing.y = 2.0;
-            add(ui)
-        })
-        .inner
+        egui::containers::menu::MenuButton::from_button(button)
+            .ui(ui, |ui| {
+                ui.set_min_width(220.0);
+                ui.spacing_mut().item_spacing.y = 2.0;
+                add(ui)
+            })
+            .1
+            .map(|shown| shown.inner)
     })
     .inner
 }
@@ -1141,7 +1143,7 @@ pub fn text_field(ui: &mut Ui, text: &mut String, hint: &str, width: f32) -> Res
             .margin(Margin::symmetric(10, 0))
             .min_size(vec2(width, CONTROL_H))
             .desired_width(width - 20.0)
-            .vertical_align(Align::Center)
+            .align(Align2::LEFT_CENTER)
             .background_color(theme::well()),
     ))
 }
@@ -1171,8 +1173,8 @@ fn parse_number(text: &str, suffix: &str) -> Option<f64> {
 /// is taken on Enter or when the box is left, and kept within `range`.
 /// True when the value changed.
 #[allow(clippy::too_many_arguments)]
-pub fn number_field(ui: &mut Ui, id_salt: impl Hash, value: &mut f64, range: RangeInclusive<f64>, decimals: usize, suffix: &str, width: f32) -> bool {
-    let id = Id::new(("number-field", id_salt));
+pub fn number_field(ui: &mut Ui, id_salt: impl Hash + std::fmt::Debug, value: &mut f64, range: RangeInclusive<f64>, decimals: usize, suffix: &str, width: f32) -> bool {
+    let id = Id::unique(("number-field", id_salt));
     let shown = |v: f64| format!("{v:.decimals$}");
     let focused = ui.memory(|m| m.has_focus(id));
     let mut text = if focused { ui.data(|d| d.get_temp::<String>(id)).unwrap_or_else(|| shown(*value)) } else { shown(*value) };
@@ -1185,8 +1187,7 @@ pub fn number_field(ui: &mut Ui, id_salt: impl Hash, value: &mut f64, range: Ran
             .margin(Margin { left: 8, right: right.min(120.0) as i8, top: 0, bottom: 0 })
             .min_size(vec2(width, CONTROL_H))
             .desired_width((width - 8.0 - right).max(16.0))
-            .vertical_align(Align::Center)
-            .horizontal_align(Align::Center)
+            .align(Align2::CENTER_CENTER)
             .background_color(theme::well())
             .show(ui)
     });
@@ -1252,7 +1253,7 @@ pub fn slider(ui: &mut Ui, value: &mut f64, range: RangeInclusive<f64>, step: f6
 /// A slider with a box beside it to type the value: the way every value
 /// with a range is set. True when the value changed.
 #[allow(clippy::too_many_arguments)]
-pub fn slider_field(ui: &mut Ui, id_salt: impl Hash, value: &mut f64, range: RangeInclusive<f64>, step: f64, decimals: usize, suffix: &str, box_width: f32) -> bool {
+pub fn slider_field(ui: &mut Ui, id_salt: impl Hash + std::fmt::Debug, value: &mut f64, range: RangeInclusive<f64>, step: f64, decimals: usize, suffix: &str, box_width: f32) -> bool {
     let mut changed = false;
     let width = ui.available_width();
     ui.allocate_ui_with_layout(vec2(width, CONTROL_H), Layout::left_to_right(Align::Center), |ui| {
@@ -1266,7 +1267,7 @@ pub fn slider_field(ui: &mut Ui, id_salt: impl Hash, value: &mut f64, range: Ran
 
 /// A drop-down to choose one of several. `add` fills the list, usually with
 /// `ui.selectable_label`; its result comes back if the list was open.
-pub fn select<R>(ui: &mut Ui, id_salt: impl Hash, selected: impl Into<WidgetText>, width: f32, add: impl FnOnce(&mut Ui) -> R) -> Option<R> {
+pub fn select<R>(ui: &mut Ui, id_salt: impl Hash + std::fmt::Debug, selected: impl Into<WidgetText>, width: f32, add: impl FnOnce(&mut Ui) -> R) -> Option<R> {
     ui.scope(|ui| {
         let widgets = &mut ui.visuals_mut().widgets;
         for w in [&mut widgets.inactive, &mut widgets.hovered, &mut widgets.active, &mut widgets.open] {
@@ -1278,7 +1279,7 @@ pub fn select<R>(ui: &mut Ui, id_salt: impl Hash, selected: impl Into<WidgetText
             .width(width)
             .height(340.0)
             .truncate()
-            .icon(|ui, rect, visuals, _open, _| {
+            .icon(|ui, rect, visuals, _open| {
                 ui.painter().text(rect.center(), Align2::CENTER_CENTER, theme::icon::CHEVRON_DOWN, theme::icon_font(10.0), visuals.fg_stroke.color);
             })
             .show_ui(ui, |ui| {
@@ -1575,8 +1576,8 @@ pub fn swatch(ui: &mut Ui, colour: Color32, size: f32, selected: bool) -> Respon
 }
 
 /// A box to type a colour in as #RRGGBB. True when a valid colour was typed.
-pub fn hex_field(ui: &mut Ui, id_salt: impl Hash, colour: &mut Color32, width: f32) -> bool {
-    let id = Id::new(("hex-field", id_salt));
+pub fn hex_field(ui: &mut Ui, id_salt: impl Hash + std::fmt::Debug, colour: &mut Color32, width: f32) -> bool {
+    let id = Id::unique(("hex-field", id_salt));
     let shown = format!("#{:02X}{:02X}{:02X}", colour.r(), colour.g(), colour.b());
     let focused = ui.memory(|m| m.has_focus(id));
     let mut text = if focused { ui.data(|d| d.get_temp::<String>(id)).unwrap_or(shown) } else { shown };
@@ -1589,7 +1590,7 @@ pub fn hex_field(ui: &mut Ui, id_salt: impl Hash, colour: &mut Color32, width: f
                 .margin(Margin::symmetric(10, 0))
                 .min_size(vec2(width, CONTROL_H))
                 .desired_width(width - 20.0)
-                .vertical_align(Align::Center)
+                .align(Align2::LEFT_CENTER)
                 .background_color(theme::well()),
         )
     });
@@ -1615,8 +1616,8 @@ pub fn hex_field(ui: &mut Ui, id_salt: impl Hash, colour: &mut Color32, width: f
 
 /// Choosing any colour: a saturation-and-brightness square over a hue strip,
 /// both `width` wide. True when the colour changed.
-pub fn colour_picker(ui: &mut Ui, id_salt: impl Hash, colour: &mut Color32, width: f32, height: f32) -> bool {
-    let id = Id::new(("colour-picker", id_salt));
+pub fn colour_picker(ui: &mut Ui, id_salt: impl Hash + std::fmt::Debug, colour: &mut Color32, width: f32, height: f32) -> bool {
+    let id = Id::unique(("colour-picker", id_salt));
     // Keep the hue while the colour is grey or black, where it cannot be read back.
     let (mut h, mut s, mut v) = match ui.data(|d| d.get_temp::<(f32, f32, f32, Color32)>(id)) {
         Some((h, s, v, c)) if c == *colour => (h, s, v),

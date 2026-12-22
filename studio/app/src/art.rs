@@ -407,7 +407,7 @@ impl Art {
             out[3] = (alpha.max(line) * 255.0) as u8;
             pixels.push(Color32::from_rgba_unmultiplied(out[0], out[1], out[2], out[3]));
         }
-        egui::ColorImage { size: [self.w, self.h], pixels }
+        egui::ColorImage::new([self.w, self.h], pixels)
     }
 
     /// The shape under `p`, in the drawing's pixels; the smallest wins.
@@ -1394,7 +1394,7 @@ mod tests {
         let lit = art.paint(&colours);
         let centre = art.shapes[logo].bounds(&art).center();
         let i = centre.y as usize * art.w + centre.x as usize;
-        assert!(lit.pixels[i].g() > dark.pixels[i].g() + 60);
+        assert!(lit.pixels()[i].g() > dark.pixels()[i].g() + 60);
     }
 
     #[test]
@@ -1438,7 +1438,7 @@ mod tests {
             let art = Art::build(kind.0, &kind.1, Some(&photo));
             let colours: Vec<Color32> = (0..art.shapes.len()).map(|i| crate::preview::hue(i as f32 * 0.037)).collect();
             let image = art.paint(&colours);
-            let bytes: Vec<u8> = image.pixels.iter().flat_map(|p| p.to_array()).collect();
+            let bytes: Vec<u8> = image.pixels().iter().flat_map(|p| p.to_array()).collect();
             let out = image::RgbaImage::from_raw(art.w as u32, art.h as u32, bytes).unwrap();
             out.save(dir.join(format!("art-{name}.png"))).unwrap();
             println!("{name}: photo {} variant {:?} unit {:.1} shapes {} {}x{} in {:?}", art.photo, art.variant, art.unit, art.shapes.len(), art.w, art.h, started.elapsed());

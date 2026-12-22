@@ -166,7 +166,7 @@ impl App {
         theme::apply(&cc.egui_ctx);
         #[cfg(debug_assertions)]
         if std::env::var_os("OPENRAZER_STUDIO_DEBUG").is_some() {
-            cc.egui_ctx.style_mut(|s| {
+            cc.egui_ctx.global_style_mut(|s| {
                 s.debug.show_expand_width = true;
                 s.debug.show_expand_height = false;
             });
@@ -439,7 +439,17 @@ impl eframe::App for App {
         if theme::mica() { [0.0; 4] } else { theme::base().to_normalized_gamma_f32() }
     }
 
-    fn update(&mut self, ctx: &egui::Context, _frame: &mut eframe::Frame) {
+    /// eframe 0.38 runs no pass while the window is hidden, only this. Studio
+    /// asks for one all the same: in the tray it still draws the battery
+    /// icons, follows Windows's theme, and shows the low-battery and DPI
+    /// popups, which are windows of their own. (A minimized window draws
+    /// nothing past that: see `ui`.)
+    fn logic(&mut self, ctx: &egui::Context, _frame: &mut eframe::Frame) {
+        ctx.send_viewport_cmd(egui::ViewportCommand::RequestPaintWhileHidden);
+    }
+
+    fn ui(&mut self, root: &mut egui::Ui, _frame: &mut eframe::Frame) {
+        let ctx = &root.ctx().clone();
         widgets::set_look(self.settings.look);
         // The theme: looked at every frame, which comes every two seconds or
         // so even in the tray, so that Auto follows Windows within seconds.
@@ -507,15 +517,15 @@ impl eframe::App for App {
         // The column's edge can be dragged, so long device names fit; its
         // width is kept, but not for a screenshot, which is always the same.
         let saved = self.settings.nav_width.filter(|_| self.capture.is_none()).unwrap_or(NAV_WIDTH);
-        let nav = egui::SidePanel::left("nav")
-            .default_width(saved.clamp(*NAV_WIDTHS.start(), *NAV_WIDTHS.end()))
-            .width_range(NAV_WIDTHS)
+        let nav = egui::Panel::left("nav")
+            .default_size(saved.clamp(*NAV_WIDTHS.start(), *NAV_WIDTHS.end()))
+            .size_range(NAV_WIDTHS)
             .resizable(self.capture.is_none())
             .show_separator_line(true)
             .frame(Frame::new().fill(theme::nav()).inner_margin(Margin { left: 12, right: 12, top: 18, bottom: 14 }))
-            .show(ctx, |ui| self.nav(ui, &snap));
+            .show(root, |ui| self.nav(ui, &snap));
         self.remember_nav_width(ctx, nav.response.rect.width());
-        egui::CentralPanel::default().frame(Frame::new().fill(theme::bg()).inner_margin(Margin { left: 32, right: 28, top: 20, bottom: 0 })).show(ctx, |ui| {
+        egui::CentralPanel::default().frame(Frame::new().fill(theme::bg()).inner_margin(Margin { left: 32, right: 28, top: 20, bottom: 0 })).show(root, |ui| {
             ui.set_max_width(ui.available_width().min(1480.0));
             self.page(ui, &snap)
         });
@@ -726,7 +736,7 @@ impl App {
         }
         let fade = ((life - age) / 0.4).clamp(0.0, 1.0);
         let colour = if toast.error { theme::danger() } else { theme::accent() };
-        egui::Area::new(egui::Id::new("toast")).anchor(Align2::RIGHT_BOTTOM, vec2(-24.0, -24.0)).order(egui::Order::Foreground).show(ctx, |ui| {
+        egui::Area::new(egui::Id::unique("toast")).anchor(Align2::RIGHT_BOTTOM, vec2(-24.0, -24.0)).order(egui::Order::Foreground).show(ctx, |ui| {
             let response = Frame::new()
                 .fill(theme::surface_hi().gamma_multiply(fade))
                 .stroke(Stroke::new(1.0_f32, theme::border_hi().gamma_multiply(fade)))
@@ -796,24 +806,17 @@ impl App {
                 if let Some(capture) = self.capture.as_mut() {
                     capture.requested = true;
                 }
-                ctx.send_viewport_cmd(egui::ViewportCommand::Screenshot(Default::default()));
+                ctx.send_viewport_cmd(egui::ViewportCommand::Screenshot(egui::ScreenshotCallback::new(move |image| {
+                    let [w, h] = image.resolution();
+                    let bytes: Vec<u8> = image.pixels().iter().flat_map(|p| p.to_array()).collect();
+                    if let Some(buffer) = image::RgbaImage::from_raw(w as u32, h as u32, bytes) {
+                        let _ = buffer.save(&path);
+                    }
+                    quit();
+                })));
             }
             ctx.request_repaint_after(Duration::from_millis(200));
             return;
-        }
-        let shot = ctx.input(|i| {
-            i.raw.events.iter().find_map(|e| match e {
-                egui::Event::Screenshot { image, .. } => Some(image.clone()),
-                _ => None,
-            })
-        });
-        if let Some(image) = shot {
-            let [w, h] = image.size;
-            let bytes: Vec<u8> = image.pixels.iter().flat_map(|p| p.to_array()).collect();
-            if let Some(buffer) = image::RgbaImage::from_raw(w as u32, h as u32, bytes) {
-                let _ = buffer.save(&path);
-            }
-            quit();
         }
         ctx.request_repaint();
     }
@@ -956,7 +959,7 @@ pub fn draw_picture(app: &mut App, ui: &egui::Ui, device: &Device, rect: Rect) {
     let painter = ui.painter_at(rect);
     match app.picture(device).and_then(|url| app.images.get(ui.ctx(), &url)) {
         Some(texture) => {
-            let size = fit(texture.size_vec2(), rect.size());
+            let size = fit(texture.resolution_vec2(), rect.size());
             painter.image(texture.id(), Rect::from_center_size(rect.center(), size), Rect::from_min_max(pos2(0.0, 0.0), pos2(1.0, 1.0)), Color32::WHITE);
         }
         None => super::widgets::device_glyph(&painter, rect.shrink(rect.width().min(rect.height()) * 0.15), &device.kind, theme::text_faint()),

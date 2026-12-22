@@ -270,7 +270,7 @@ fn window(ctx: &egui::Context, hint: &Hint, snap: &Snapshot) {
     let face = face(hint, snap);
     if pretend(snap).is_some() {
         // The capture's copy, where the screenshot hook can see it.
-        egui::Area::new(egui::Id::new("osd-hint-copy")).order(egui::Order::Foreground).anchor(egui::Align2::CENTER_BOTTOM, vec2(0.0, -24.0)).show(ctx, |ui| {
+        egui::Area::new(egui::Id::unique("osd-hint-copy")).order(egui::Order::Foreground).anchor(egui::Align2::CENTER_BOTTOM, vec2(0.0, -24.0)).show(ctx, |ui| {
             frame().corner_radius(CornerRadius::same(theme::RADIUS)).show(ui, |ui| {
                 ui.set_width(SIZE.x - 36.0);
                 body(ui, hint, &face);
@@ -291,9 +291,9 @@ fn window(ctx: &egui::Context, hint: &Hint, snap: &Snapshot) {
     if let Some(at) = shell::above_taskbar(SIZE, ctx.pixels_per_point()) {
         builder = builder.with_position(at);
     }
-    ctx.show_viewport_immediate(egui::ViewportId::from_hash_of("osd-hint"), builder, |ctx, _| {
+    ctx.show_viewport_immediate(egui::ViewportId::from_hash_of("osd-hint"), builder, |root, _| {
         shell::round_corners(caption);
-        egui::CentralPanel::default().frame(frame()).show(ctx, |ui| body(ui, hint, &face));
+        egui::CentralPanel::default().frame(frame()).show(root, |ui| body(ui, hint, &face));
     });
 }
 

@@ -421,7 +421,7 @@ pub fn apply(ctx: &egui::Context) {
 /// Windows's, which would bring in its own light look.
 pub fn restyle(ctx: &egui::Context) {
     let p = palette();
-    let mut style = (*ctx.style()).clone();
+    let mut style = (*ctx.global_style()).clone();
     style.text_styles = [
         (TextStyle::Small, FontId::proportional(12.0)),
         (TextStyle::Body, FontId::proportional(14.0)),
@@ -457,7 +457,7 @@ pub fn restyle(ctx: &egui::Context) {
     visuals.menu_corner_radius = CornerRadius::same(RADIUS_SM + 1);
     visuals.extreme_bg_color = p.well;
     visuals.faint_bg_color = p.surface;
-    visuals.code_bg_color = p.well;
+    visuals.code.bg_color = p.well;
     visuals.selection.bg_fill = p.selection;
     // The focus ring of anything typed into.
     visuals.selection.stroke = Stroke::new(1.0_f32, p.accent);
@@ -465,7 +465,8 @@ pub fn restyle(ctx: &egui::Context) {
     visuals.override_text_color = None;
     visuals.slider_trailing_fill = true;
     visuals.handle_shape = egui::style::HandleShape::Circle;
-    visuals.striped = false;
+    visuals.grid.striped = false;
+    visuals.table.striped = false;
     let widgets = &mut visuals.widgets;
     for w in [&mut widgets.noninteractive, &mut widgets.inactive, &mut widgets.hovered, &mut widgets.active, &mut widgets.open] {
         w.corner_radius = CornerRadius::same(RADIUS_SM);

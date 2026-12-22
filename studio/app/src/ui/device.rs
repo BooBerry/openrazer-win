@@ -988,7 +988,7 @@ fn link_app_dialog(app: &mut App, ui: &mut egui::Ui) {
     let mut chosen: Option<String> = None;
     let mut cancel = false;
     let frame = Frame::new().fill(theme::surface()).stroke(Stroke::new(1.0_f32, theme::border_hi())).corner_radius(CornerRadius::same(theme::RADIUS)).shadow(theme::shadow()).inner_margin(Margin::same(20));
-    let modal = egui::Modal::new(egui::Id::new("link-app")).frame(frame).show(ui.ctx(), |ui| {
+    let modal = egui::Modal::new(egui::Id::unique("link-app")).frame(frame).show(ui.ctx(), |ui| {
         ui.set_width(500.0);
         ui.spacing_mut().item_spacing.y = 10.0;
         ui.label(RichText::new(tf("Link an app to “{}”", &[&profile])).font(theme::bold(17.0)).color(theme::text()));
