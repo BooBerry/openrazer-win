@@ -22,7 +22,8 @@ mod win {
     use std::ffi::c_void;
     use windows_sys::Win32::Foundation::{GetLastError, ERROR_ALREADY_EXISTS, HWND, POINT, RECT};
     use windows_sys::Win32::Graphics::Dwm::{
-        DwmGetWindowAttribute, DwmSetWindowAttribute, DWMWA_CLOAKED, DWMWA_EXTENDED_FRAME_BOUNDS, DWMWA_WINDOW_CORNER_PREFERENCE, DWMWCP_ROUND,
+        DwmGetWindowAttribute, DwmSetWindowAttribute, DWMSBT_MAINWINDOW, DWMSBT_NONE, DWMWA_CLOAKED, DWMWA_EXTENDED_FRAME_BOUNDS, DWMWA_SYSTEMBACKDROP_TYPE,
+        DWMWA_USE_IMMERSIVE_DARK_MODE, DWMWA_WINDOW_CORNER_PREFERENCE, DWMWCP_ROUND,
     };
     use windows_sys::Win32::System::Threading::CreateMutexW;
     use windows_sys::Win32::UI::Shell::{
@@ -143,6 +144,29 @@ mod win {
         } else {
             show();
         }
+    }
+
+    /// Whether Windows can put Mica behind a window: Windows 11 22H2 (build
+    /// 22621) and later, where an app chooses it with one attribute.
+    pub fn mica_supported() -> bool {
+        use winreg::enums::HKEY_LOCAL_MACHINE;
+        let key = winreg::RegKey::predef(HKEY_LOCAL_MACHINE).open_subkey(r"SOFTWARE\Microsoft\Windows NT\CurrentVersion").ok();
+        let build = key.and_then(|k| k.get_value::<String, _>("CurrentBuildNumber").ok()).and_then(|b| b.trim().parse::<u32>().ok());
+        build.is_some_and(|b| b >= 22621)
+    }
+
+    /// The main window's title bar in the theme, and Mica behind it or not.
+    /// False if the window is not there yet, to be tried again.
+    pub fn window_theme(dark: bool, mica: bool) -> bool {
+        let Some(hwnd) = window() else { return false };
+        let dark = i32::from(dark);
+        // SAFETY: each attribute is given a pointer to a 4-byte value of its own type.
+        unsafe { DwmSetWindowAttribute(hwnd, DWMWA_USE_IMMERSIVE_DARK_MODE as u32, (&raw const dark).cast::<c_void>(), 4) };
+        if mica_supported() {
+            let backdrop = if mica { DWMSBT_MAINWINDOW } else { DWMSBT_NONE };
+            unsafe { DwmSetWindowAttribute(hwnd, DWMWA_SYSTEMBACKDROP_TYPE as u32, (&raw const backdrop).cast::<c_void>(), 4) };
+        }
+        true
     }
 
     /// Windows 11's round corners on the window called `title`, which has no frame to have them.
@@ -307,6 +331,12 @@ mod win {
     pub fn hide() {}
     pub fn toggle() {}
     pub fn round_corners(_title: &str) {}
+    pub fn mica_supported() -> bool {
+        false
+    }
+    pub fn window_theme(_dark: bool, _mica: bool) -> bool {
+        true
+    }
     pub fn notify(_title: &str, _text: &str) {}
     pub fn above_taskbar(_size: egui::Vec2, _pixels_per_point: f32) -> Option<egui::Pos2> {
         None
@@ -320,7 +350,10 @@ mod win {
     }
 }
 
-pub use win::{above_taskbar, claim_single_instance, hide, notify, placement, restore_placement, restore_to_maximized, round_corners, show, toggle};
+pub use win::{
+    above_taskbar, claim_single_instance, hide, mica_supported, notify, placement, restore_placement, restore_to_maximized, round_corners, show, toggle,
+    window_theme,
+};
 
 /// The program's icon: a green ring with a bright core, drawn rather than
 /// shipped, so the tray, the window and the executable all agree.

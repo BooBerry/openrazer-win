@@ -16,7 +16,7 @@ use crate::art::{Art, Region, Shape};
 use crate::preview::{self, Kind, Layer};
 use crate::worker::{Command, Device, Snapshot, Then};
 use egui::{vec2, Align, Color32, CornerRadius, Layout, RichText, Sense};
-use openrazer_studio_core::theme::{self, icon, ACCENT, TEXT, TEXT_DIM, TEXT_FAINT};
+use openrazer_studio_core::theme::{self, icon};
 use openrazer_studio_core::widgets::{self, Button, IconButton};
 use openrazer_studio_core::{t, tf};
 use serde_json::{json, Value};
@@ -100,7 +100,7 @@ impl Stack {
 
 pub fn page(app: &mut App, ui: &mut egui::Ui, snap: &Snapshot, device: &Device) {
     let Some(caps) = snap.details.get(&device.serial).and_then(|d| d.caps.clone()) else {
-        ui.add(egui::Spinner::new().color(ACCENT));
+        ui.add(egui::Spinner::new().color(theme::accent()));
         return;
     };
     let per_key = caps["software_effects"] == true;
@@ -114,7 +114,7 @@ pub fn page(app: &mut App, ui: &mut egui::Ui, snap: &Snapshot, device: &Device) 
             app.lighting.studio = studio;
         }
         let hint = if app.lighting.studio { t("Effects in layers, painted onto the keys you choose.") } else { t("The device's own effects, zone by zone.") };
-        ui.label(RichText::new(hint).size(13.0).color(TEXT_DIM));
+        ui.label(RichText::new(hint).size(13.0).color(theme::text_dim()));
     });
     ui.add_space(theme::GAP);
 
@@ -124,7 +124,7 @@ pub fn page(app: &mut App, ui: &mut egui::Ui, snap: &Snapshot, device: &Device) 
     };
     scroll(ui, "lighting", |ui| {
         if app.lighting.studio && !per_key {
-            widgets::banner(ui, theme::INFO, icon::INFO, t("This device has no per-key lighting"), t("Its lights are set zone by zone, in Quick effects."), |ui| {
+            widgets::banner(ui, theme::info(), icon::INFO, t("This device has no per-key lighting"), t("Its lights are set zone by zone, in Quick effects."), |ui| {
                 if ui.add(Button::secondary(t("Go to Quick effects")).small()).clicked() {
                     app.lighting.studio = false;
                 }
@@ -250,7 +250,7 @@ fn quick(app: &mut App, ui: &mut egui::Ui, device: &Device, caps: &Value, snap: 
                     ui.add_space(4.0);
                     widgets::row(ui, t("Part"), t("Click a part of the device, or choose it here."), |ui| {
                         let options: Vec<(String, String)> = zones.iter().map(|z| (z.clone(), part_label(z, device).to_string())).collect();
-                        let widest = options.iter().map(|(_, l)| widgets::galley(ui, l, theme::body(13.5), TEXT, 0.0).size().x).fold(0.0_f32, f32::max);
+                        let widest = options.iter().map(|(_, l)| widgets::galley(ui, l, theme::body(13.5), theme::text(), 0.0).size().x).fold(0.0_f32, f32::max);
                         if (widest + 28.0).max(52.0) * options.len() as f32 + 4.0 <= ui.available_width() {
                             widgets::segmented(ui, &options, &mut zone);
                         } else {
@@ -677,7 +677,7 @@ fn pressed_cells(ui: &egui::Ui, art: &Art, serial: &str, down: &mut Vec<u16>, ty
 fn studio(app: &mut App, ui: &mut egui::Ui, device: &Device, caps: &Value, snap: &Snapshot, art: Arc<Art>) {
     let serial = device.serial.clone();
     let all = cells_of(&art);
-    let fallback = app.edits.get(&serial).and_then(|e| e.zones.get("backlight")).map(|z| z.colours[0]).unwrap_or(ACCENT);
+    let fallback = app.edits.get(&serial).and_then(|e| e.zones.get("backlight")).map(|z| z.colours[0]).unwrap_or(theme::accent());
     let profile = snap.details.get(&serial).and_then(|d| d.profiles.iter().find(|p| p["active"] == true)).and_then(|p| p["name"].as_str()).map(str::to_string);
     let stack = app.lighting.stacks.entry(serial.clone()).or_default();
     // Load what the daemon has, unless there are edits not yet sent to it.
@@ -792,11 +792,11 @@ fn layers_panel(app: &mut App, ui: &mut egui::Ui, serial: &str, fallback: Color3
                     let count = layer.cells.len().to_string();
                     let name = if layer.name.is_empty() { layer.kind.label().to_string() } else { layer.name.clone() };
                     let room = ui.available_width() - 30.0;
-                    let text = widgets::galley_fit(ui, &name, theme::body(13.5), if layer.enabled { TEXT } else { TEXT_FAINT }, room);
+                    let text = widgets::galley_fit(ui, &name, theme::body(13.5), if layer.enabled { theme::text() } else { theme::text_faint() }, room);
                     let (rect, _) = ui.allocate_exact_size(vec2(room, 20.0), Sense::hover());
-                    ui.painter().galley(egui::pos2(rect.left(), rect.center().y - text.size().y / 2.0), text, TEXT);
+                    ui.painter().galley(egui::pos2(rect.left(), rect.center().y - text.size().y / 2.0), text, theme::text());
                     ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-                        ui.label(RichText::new(count).size(12.0).color(TEXT_FAINT)).on_hover_text(t("Keys in this layer"));
+                        ui.label(RichText::new(count).size(12.0).color(theme::text_faint())).on_hover_text(t("Keys in this layer"));
                     });
                 });
                 if row.clicked() {
@@ -958,16 +958,16 @@ fn keys_panel(app: &mut App, ui: &mut egui::Ui, serial: &str, caps: &Value, art:
         // translation of either never runs into the other.
         let (dirty, empty) = app.lighting.stacks.get(serial).map(|s| (s.dirty, s.layers.is_empty())).unwrap_or((false, true));
         let (colour, text) = if dirty {
-            (theme::WARN, t("Applying…"))
+            (theme::warn(), t("Applying…"))
         } else if running {
-            (ACCENT, t("On the device: the daemon keeps drawing it with this window closed"))
+            (theme::accent(), t("On the device: the daemon keeps drawing it with this window closed"))
         } else {
-            (TEXT_FAINT, t("Not on the device yet: change anything to apply it"))
+            (theme::text_faint(), t("Not on the device yet: change anything to apply it"))
         };
         ui.horizontal_top(|ui| {
             let (dot, _) = ui.allocate_exact_size(vec2(8.0, 18.0), Sense::hover());
             ui.painter().circle_filled(dot.center(), 4.0, colour);
-            ui.add(egui::Label::new(RichText::new(text).size(12.5).color(TEXT_DIM)).wrap());
+            ui.add(egui::Label::new(RichText::new(text).size(12.5).color(theme::text_dim())).wrap());
         });
         if running {
             turn_off = ui.add(Button::danger(t("Turn per-key lighting off")).icon(icon::POWER).small()).clicked();

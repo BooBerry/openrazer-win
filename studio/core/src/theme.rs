@@ -1,48 +1,216 @@
 //! Colours, type, spacing and the look of egui's own widgets.
 //!
-//! Charcoal surfaces in three steps (window, panel, raised), hairline borders
-//! that get one step brighter on hover, inputs sunk darker than the panel they
-//! sit on, and one green accent kept for what is on, selected or primary.
-//! Nothing changes size between states: hover and selection only change colour.
+//! Surfaces in three steps (window, panel, raised), hairline borders that
+//! stand out one step more on hover, inputs sunk below the panel they sit on,
+//! and one green accent kept for what is on, selected or primary.  Nothing
+//! changes size between states: hover and selection only change colour.
+//!
+//! In a dark (charcoal) or a light theme, each with or without Windows 11's
+//! Mica behind the page: see [`set`].  The colours are read through
+//! functions, [`text`] and the like, so a switch shows on the next frame.
 
 use egui::{Color32, CornerRadius, FontData, FontDefinitions, FontFamily, FontId, Margin, Stroke, TextStyle};
 use std::sync::Arc;
 
-// -- surfaces -------------------------------------------------------------------------
-/// The window behind the pages.
-pub const BG: Color32 = Color32::from_rgb(0x13, 0x14, 0x16);
-/// The navigation column, a step darker than the page.
-pub const NAV: Color32 = Color32::from_rgb(0x0C, 0x0D, 0x0E);
-/// A panel holding one group of settings.
-pub const SURFACE: Color32 = Color32::from_rgb(0x1B, 0x1D, 0x20);
-/// Rows, tiles and secondary buttons inside a panel.
-pub const SURFACE_HI: Color32 = Color32::from_rgb(0x23, 0x26, 0x2A);
-pub const SURFACE_HOVER: Color32 = Color32::from_rgb(0x2B, 0x2F, 0x34);
-/// Something selected: a dark green wash.
-pub const SURFACE_ACTIVE: Color32 = Color32::from_rgb(0x1A, 0x2B, 0x17);
-/// Inputs and the device canvas: sunk below the panel.
-pub const WELL: Color32 = Color32::from_rgb(0x0F, 0x10, 0x12);
+/// Every colour of the interface, in one theme.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Palette {
+    pub dark: bool,
+    /// The window behind the pages: see-through with Mica.
+    pub bg: Color32,
+    /// The same, never see-through: for what is drawn on its own, such as a
+    /// popup window.
+    pub base: Color32,
+    /// The navigation column, a step away from the page.
+    pub nav: Color32,
+    /// A panel holding one group of settings.
+    pub surface: Color32,
+    /// Rows, tiles and secondary buttons inside a panel.
+    pub surface_hi: Color32,
+    pub surface_hover: Color32,
+    /// Something selected: a green wash.
+    pub surface_active: Color32,
+    /// Inputs and the device canvas: sunk below the panel.
+    pub well: Color32,
+    /// Panel edges and dividers.
+    pub border: Color32,
+    /// The edge of anything to type in or click.
+    pub border_hi: Color32,
+    pub border_hover: Color32,
+    pub text: Color32,
+    pub text_dim: Color32,
+    pub text_faint: Color32,
+    /// What is on, selected or primary.  On a light page the green is
+    /// darker: Razer's own green on white is too faint to read as text.
+    pub accent: Color32,
+    pub accent_hi: Color32,
+    pub accent_dim: Color32,
+    /// Text on a fill of the accent.
+    pub on_accent: Color32,
+    pub danger: Color32,
+    pub warn: Color32,
+    pub info: Color32,
+    /// Selected text.
+    pub selection: Color32,
+    /// Under popups and dialogs.
+    pub shadow: Color32,
+}
 
-// -- lines ----------------------------------------------------------------------------
-/// Panel edges and dividers.
-pub const BORDER: Color32 = Color32::from_rgb(0x2A, 0x2D, 0x32);
-/// The edge of anything to type in or click.
-pub const BORDER_HI: Color32 = Color32::from_rgb(0x3B, 0x40, 0x47);
-pub const BORDER_HOVER: Color32 = Color32::from_rgb(0x5A, 0x61, 0x6A);
+/// Charcoal: the theme Studio has always had.
+pub const DARK: Palette = Palette {
+    dark: true,
+    bg: Color32::from_rgb(0x13, 0x14, 0x16),
+    base: Color32::from_rgb(0x13, 0x14, 0x16),
+    nav: Color32::from_rgb(0x0C, 0x0D, 0x0E),
+    surface: Color32::from_rgb(0x1B, 0x1D, 0x20),
+    surface_hi: Color32::from_rgb(0x23, 0x26, 0x2A),
+    surface_hover: Color32::from_rgb(0x2B, 0x2F, 0x34),
+    surface_active: Color32::from_rgb(0x1A, 0x2B, 0x17),
+    well: Color32::from_rgb(0x0F, 0x10, 0x12),
+    border: Color32::from_rgb(0x2A, 0x2D, 0x32),
+    border_hi: Color32::from_rgb(0x3B, 0x40, 0x47),
+    border_hover: Color32::from_rgb(0x5A, 0x61, 0x6A),
+    text: Color32::from_rgb(0xEC, 0xED, 0xEF),
+    text_dim: Color32::from_rgb(0xA4, 0xA9, 0xB0),
+    text_faint: Color32::from_rgb(0x6F, 0x75, 0x7D),
+    accent: Color32::from_rgb(0x44, 0xD6, 0x2C),
+    accent_hi: Color32::from_rgb(0x5E, 0xE6, 0x46),
+    accent_dim: Color32::from_rgb(0x2E, 0x8F, 0x1E),
+    on_accent: Color32::from_rgb(0x07, 0x14, 0x05),
+    danger: Color32::from_rgb(0xF0, 0x55, 0x62),
+    warn: Color32::from_rgb(0xF2, 0xB8, 0x3C),
+    info: Color32::from_rgb(0x52, 0xAE, 0xF5),
+    selection: Color32::from_rgb(0x2C, 0x5A, 0x22),
+    shadow: Color32::from_black_alpha(140),
+};
 
-// -- text -----------------------------------------------------------------------------
-pub const TEXT: Color32 = Color32::from_rgb(0xEC, 0xED, 0xEF);
-pub const TEXT_DIM: Color32 = Color32::from_rgb(0xA4, 0xA9, 0xB0);
-pub const TEXT_FAINT: Color32 = Color32::from_rgb(0x6F, 0x75, 0x7D);
+/// Light grey pages and near-white panels, as Windows 11's own apps have
+/// them; every text colour at 4.5:1 or more on the panels, and the faint one
+/// at 3:1, for hints only.
+pub const LIGHT: Palette = Palette {
+    dark: false,
+    bg: Color32::from_rgb(0xF3, 0xF4, 0xF5),
+    base: Color32::from_rgb(0xF3, 0xF4, 0xF5),
+    nav: Color32::from_rgb(0xE8, 0xE9, 0xEB),
+    surface: Color32::from_rgb(0xFC, 0xFC, 0xFD),
+    surface_hi: Color32::from_rgb(0xF1, 0xF2, 0xF4),
+    surface_hover: Color32::from_rgb(0xE6, 0xE8, 0xEB),
+    surface_active: Color32::from_rgb(0xE2, 0xF3, 0xDE),
+    well: Color32::from_rgb(0xEC, 0xEE, 0xF0),
+    border: Color32::from_rgb(0xE0, 0xE2, 0xE5),
+    border_hi: Color32::from_rgb(0xC9, 0xCD, 0xD2),
+    border_hover: Color32::from_rgb(0xA3, 0xA9, 0xB1),
+    text: Color32::from_rgb(0x1A, 0x1C, 0x1F),
+    text_dim: Color32::from_rgb(0x55, 0x5B, 0x63),
+    text_faint: Color32::from_rgb(0x82, 0x88, 0x90),
+    accent: Color32::from_rgb(0x1A, 0x7A, 0x12),
+    accent_hi: Color32::from_rgb(0x21, 0x8C, 0x17),
+    accent_dim: Color32::from_rgb(0x9C, 0xD4, 0x90),
+    on_accent: Color32::from_rgb(0xFF, 0xFF, 0xFF),
+    danger: Color32::from_rgb(0xC4, 0x2B, 0x38),
+    warn: Color32::from_rgb(0x96, 0x5E, 0x00),
+    info: Color32::from_rgb(0x15, 0x6C, 0xC0),
+    selection: Color32::from_rgb(0xC6, 0xE9, 0xBE),
+    shadow: Color32::from_black_alpha(56),
+};
 
-// -- accent and states ------------------------------------------------------------------
-pub const ACCENT: Color32 = Color32::from_rgb(0x44, 0xD6, 0x2C);
-pub const ACCENT_HI: Color32 = Color32::from_rgb(0x5E, 0xE6, 0x46);
-pub const ACCENT_DIM: Color32 = Color32::from_rgb(0x2E, 0x8F, 0x1E);
-pub const ON_ACCENT: Color32 = Color32::from_rgb(0x07, 0x14, 0x05);
-pub const DANGER: Color32 = Color32::from_rgb(0xF0, 0x55, 0x62);
-pub const WARN: Color32 = Color32::from_rgb(0xF2, 0xB8, 0x3C);
-pub const INFO: Color32 = Color32::from_rgb(0x52, 0xAE, 0xF5);
+/// `palette` on Mica: the page see-through for Windows's backdrop to show,
+/// and the navigation column a faint wash over it.  Panels, rows and fields
+/// stay solid, so what is on them reads as it always does.
+const fn on_mica(palette: Palette) -> Palette {
+    Palette {
+        bg: Color32::TRANSPARENT,
+        nav: if palette.dark { Color32::from_black_alpha(64) } else { Color32::from_rgba_premultiplied(90, 90, 90, 90) },
+        ..palette
+    }
+}
+
+const PALETTES: [Palette; 4] = [DARK, LIGHT, on_mica(DARK), on_mica(LIGHT)];
+
+/// Which of [`PALETTES`]: bit 0 light, bit 1 Mica.
+static CHOSEN: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
+
+/// Choose the theme everything is drawn in from now on.  Call [`restyle`]
+/// after it for egui's own widgets.
+pub fn set(light: bool, mica: bool) {
+    CHOSEN.store(usize::from(light) | usize::from(mica) << 1, std::sync::atomic::Ordering::Relaxed);
+}
+
+/// The theme in use.
+pub fn palette() -> &'static Palette {
+    &PALETTES[CHOSEN.load(std::sync::atomic::Ordering::Relaxed) & 3]
+}
+
+/// Whether the page is see-through for Mica.
+pub fn mica() -> bool {
+    CHOSEN.load(std::sync::atomic::Ordering::Relaxed) & 2 != 0
+}
+
+// One function a colour, for drawing code to read as it did when they were
+// constants.
+pub fn bg() -> Color32 {
+    palette().bg
+}
+pub fn base() -> Color32 {
+    palette().base
+}
+pub fn nav() -> Color32 {
+    palette().nav
+}
+pub fn surface() -> Color32 {
+    palette().surface
+}
+pub fn surface_hi() -> Color32 {
+    palette().surface_hi
+}
+pub fn surface_hover() -> Color32 {
+    palette().surface_hover
+}
+pub fn surface_active() -> Color32 {
+    palette().surface_active
+}
+pub fn well() -> Color32 {
+    palette().well
+}
+pub fn border() -> Color32 {
+    palette().border
+}
+pub fn border_hi() -> Color32 {
+    palette().border_hi
+}
+pub fn border_hover() -> Color32 {
+    palette().border_hover
+}
+pub fn text() -> Color32 {
+    palette().text
+}
+pub fn text_dim() -> Color32 {
+    palette().text_dim
+}
+pub fn text_faint() -> Color32 {
+    palette().text_faint
+}
+pub fn accent() -> Color32 {
+    palette().accent
+}
+pub fn accent_hi() -> Color32 {
+    palette().accent_hi
+}
+pub fn accent_dim() -> Color32 {
+    palette().accent_dim
+}
+pub fn on_accent() -> Color32 {
+    palette().on_accent
+}
+pub fn danger() -> Color32 {
+    palette().danger
+}
+pub fn warn() -> Color32 {
+    palette().warn
+}
+pub fn info() -> Color32 {
+    palette().info
+}
 
 // -- shape and spacing --------------------------------------------------------------------
 /// Panels and tiles.
@@ -63,7 +231,7 @@ pub const LABEL_W: f32 = 260.0;
 
 /// The soft shadow under popups and dialogs.
 pub fn shadow() -> egui::epaint::Shadow {
-    egui::epaint::Shadow { offset: [0, 6], blur: 20, spread: 0, color: Color32::from_black_alpha(140) }
+    egui::epaint::Shadow { offset: [0, 6], blur: 20, spread: 0, color: palette().shadow }
 }
 
 /// A soft round glow: `colour` at the centre, fading out by `radius`.
@@ -83,7 +251,7 @@ pub fn glow(painter: &egui::Painter, centre: egui::Pos2, radius: egui::Vec2, col
 
 /// The mark: a green ring around a light core.
 pub fn logo(painter: &egui::Painter, centre: egui::Pos2, size: f32) {
-    painter.circle_stroke(centre, size * 0.36, Stroke::new(size * 0.11, ACCENT));
+    painter.circle_stroke(centre, size * 0.36, Stroke::new(size * 0.11, accent()));
     painter.circle_filled(centre, size * 0.13, Color32::from_rgb(0xC8, 0xFF, 0xB8));
 }
 
@@ -242,8 +410,17 @@ pub mod icon {
     pub const TOOLS: &str = "\u{EC7A}";
 }
 
+/// The fonts and the look of every widget, in the theme chosen with [`set`].
 pub fn apply(ctx: &egui::Context) {
     install_fonts(ctx);
+    restyle(ctx);
+}
+
+/// egui's own widgets in the theme chosen with [`set`]: called again after a
+/// switch.  egui is told which theme it is in, rather than left to follow
+/// Windows's, which would bring in its own light look.
+pub fn restyle(ctx: &egui::Context) {
+    let p = palette();
     let mut style = (*ctx.style()).clone();
     style.text_styles = [
         (TextStyle::Small, FontId::proportional(12.0)),
@@ -268,21 +445,23 @@ pub fn apply(ctx: &egui::Context) {
     style.spacing.icon_width_inner = 8.0;
     style.interaction.selectable_labels = false;
 
-    let mut visuals = egui::Visuals::dark();
-    visuals.panel_fill = BG;
-    visuals.window_fill = SURFACE;
-    visuals.window_stroke = Stroke::new(1.0_f32, BORDER_HI);
+    let mut visuals = if p.dark { egui::Visuals::dark() } else { egui::Visuals::light() };
+    // Panels with no fill of their own, such as a popup window's, are never
+    // see-through: only the main window's page is, which fills itself.
+    visuals.panel_fill = p.base;
+    visuals.window_fill = p.surface;
+    visuals.window_stroke = Stroke::new(1.0_f32, p.border_hi);
     visuals.window_corner_radius = CornerRadius::same(RADIUS);
     visuals.window_shadow = shadow();
     visuals.popup_shadow = shadow();
     visuals.menu_corner_radius = CornerRadius::same(RADIUS_SM + 1);
-    visuals.extreme_bg_color = WELL;
-    visuals.faint_bg_color = SURFACE;
-    visuals.code_bg_color = WELL;
-    visuals.selection.bg_fill = Color32::from_rgb(0x2C, 0x5A, 0x22);
+    visuals.extreme_bg_color = p.well;
+    visuals.faint_bg_color = p.surface;
+    visuals.code_bg_color = p.well;
+    visuals.selection.bg_fill = p.selection;
     // The focus ring of anything typed into.
-    visuals.selection.stroke = Stroke::new(1.0_f32, ACCENT);
-    visuals.hyperlink_color = ACCENT;
+    visuals.selection.stroke = Stroke::new(1.0_f32, p.accent);
+    visuals.hyperlink_color = p.accent;
     visuals.override_text_color = None;
     visuals.slider_trailing_fill = true;
     visuals.handle_shape = egui::style::HandleShape::Circle;
@@ -293,26 +472,28 @@ pub fn apply(ctx: &egui::Context) {
         // Never grow on hover: a growing widget nudges its neighbours.
         w.expansion = 0.0;
     }
-    widgets.noninteractive.bg_fill = SURFACE;
-    widgets.noninteractive.weak_bg_fill = SURFACE;
-    widgets.noninteractive.bg_stroke = Stroke::new(1.0_f32, BORDER);
-    widgets.noninteractive.fg_stroke = Stroke::new(1.0_f32, TEXT);
-    widgets.inactive.bg_fill = SURFACE_HI;
-    widgets.inactive.weak_bg_fill = SURFACE_HI;
-    widgets.inactive.bg_stroke = Stroke::new(1.0_f32, BORDER_HI);
-    widgets.inactive.fg_stroke = Stroke::new(1.0_f32, TEXT);
-    widgets.hovered.bg_fill = SURFACE_HOVER;
-    widgets.hovered.weak_bg_fill = SURFACE_HOVER;
-    widgets.hovered.bg_stroke = Stroke::new(1.0_f32, BORDER_HOVER);
-    widgets.hovered.fg_stroke = Stroke::new(1.0_f32, TEXT);
-    widgets.active.bg_fill = SURFACE_HOVER;
-    widgets.active.weak_bg_fill = SURFACE_HOVER;
-    widgets.active.bg_stroke = Stroke::new(1.0_f32, ACCENT);
-    widgets.active.fg_stroke = Stroke::new(1.0_f32, TEXT);
-    widgets.open.bg_fill = SURFACE_HOVER;
-    widgets.open.weak_bg_fill = SURFACE_HOVER;
-    widgets.open.bg_stroke = Stroke::new(1.0_f32, ACCENT);
-    widgets.open.fg_stroke = Stroke::new(1.0_f32, TEXT);
+    widgets.noninteractive.bg_fill = p.surface;
+    widgets.noninteractive.weak_bg_fill = p.surface;
+    widgets.noninteractive.bg_stroke = Stroke::new(1.0_f32, p.border);
+    widgets.noninteractive.fg_stroke = Stroke::new(1.0_f32, p.text);
+    widgets.inactive.bg_fill = p.surface_hi;
+    widgets.inactive.weak_bg_fill = p.surface_hi;
+    widgets.inactive.bg_stroke = Stroke::new(1.0_f32, p.border_hi);
+    widgets.inactive.fg_stroke = Stroke::new(1.0_f32, p.text);
+    widgets.hovered.bg_fill = p.surface_hover;
+    widgets.hovered.weak_bg_fill = p.surface_hover;
+    widgets.hovered.bg_stroke = Stroke::new(1.0_f32, p.border_hover);
+    widgets.hovered.fg_stroke = Stroke::new(1.0_f32, p.text);
+    widgets.active.bg_fill = p.surface_hover;
+    widgets.active.weak_bg_fill = p.surface_hover;
+    widgets.active.bg_stroke = Stroke::new(1.0_f32, p.accent);
+    widgets.active.fg_stroke = Stroke::new(1.0_f32, p.text);
+    widgets.open.bg_fill = p.surface_hover;
+    widgets.open.weak_bg_fill = p.surface_hover;
+    widgets.open.bg_stroke = Stroke::new(1.0_f32, p.accent);
+    widgets.open.fg_stroke = Stroke::new(1.0_f32, p.text);
     style.visuals = visuals;
-    ctx.set_style(style);
+    let theme = if p.dark { egui::Theme::Dark } else { egui::Theme::Light };
+    ctx.set_theme(theme);
+    ctx.set_style_of(theme, style);
 }

@@ -13,7 +13,7 @@
 //! Every control has one size in every state -- hover, pressed, selected,
 //! disabled -- so nothing beside it moves; state shows in colour only.
 
-use crate::theme::{self, ACCENT, ACCENT_DIM, ACCENT_HI, BORDER, BORDER_HI, BORDER_HOVER, CONTROL_H, CONTROL_H_SM, DANGER, ON_ACCENT, RADIUS, RADIUS_SM, SURFACE, SURFACE_ACTIVE, SURFACE_HI, SURFACE_HOVER, TEXT, TEXT_DIM, TEXT_FAINT, WELL};
+use crate::theme::{self, CONTROL_H, CONTROL_H_SM, RADIUS, RADIUS_SM};
 use egui::text::{LayoutJob, TextFormat, TextWrapping};
 use egui::{pos2, vec2, Align, Align2, Color32, CornerRadius, FontId, Frame, Galley, Id, Layout, Margin, Rect, Response, RichText, Sense, Stroke, StrokeKind, TextEdit, Ui, UiBuilder, WidgetText};
 use std::cell::Cell;
@@ -25,16 +25,16 @@ use std::sync::Arc;
 // -- text --------------------------------------------------------------------------------
 
 pub fn dim(text: impl Into<String>) -> RichText {
-    RichText::new(text).color(TEXT_DIM)
+    RichText::new(text).color(theme::text_dim())
 }
 
 pub fn faint(text: impl Into<String>) -> RichText {
-    RichText::new(text).size(12.5).color(TEXT_FAINT)
+    RichText::new(text).size(12.5).color(theme::text_faint())
 }
 
 /// Help text: muted, wrapping.
 pub fn help(ui: &mut Ui, text: &str) {
-    ui.add(egui::Label::new(RichText::new(text).size(12.5).color(TEXT_FAINT)).wrap());
+    ui.add(egui::Label::new(RichText::new(text).size(12.5).color(theme::text_faint())).wrap());
 }
 
 pub fn icon(ui: &mut Ui, glyph: &str, size: f32, colour: Color32) -> Response {
@@ -58,12 +58,12 @@ pub fn galley_fit(ui: &Ui, text: &str, font: FontId, colour: Color32, width: f32
 
 /// SMALL CAPITALS, spaced out: the title of a panel or a group.
 pub fn section_title(ui: &mut Ui, title: &str) -> Response {
-    ui.label(RichText::new(title.to_uppercase()).font(theme::bold(11.5)).color(TEXT_DIM).extra_letter_spacing(1.2))
+    ui.label(RichText::new(title.to_uppercase()).font(theme::bold(11.5)).color(theme::text_dim()).extra_letter_spacing(1.2))
 }
 
 /// A heading over a few controls inside a panel.
 pub fn heading(ui: &mut Ui, title: &str) {
-    ui.label(RichText::new(title).font(theme::bold(14.0)).color(TEXT));
+    ui.label(RichText::new(title).font(theme::bold(14.0)).color(theme::text()));
 }
 
 // -- layout --------------------------------------------------------------------------------
@@ -77,9 +77,9 @@ pub fn page_header(ui: &mut Ui, title: &str, subtitle: &str, actions: impl FnOnc
         ui.allocate_ui_with_layout(vec2(text_width, 56.0), Layout::top_down(Align::Min), |ui| {
             ui.spacing_mut().item_spacing.y = 2.0;
             ui.add_space(if subtitle.is_empty() { 12.0 } else { 4.0 });
-            ui.label(RichText::new(title.to_uppercase()).font(theme::heavy(22.0)).color(TEXT).extra_letter_spacing(1.0));
+            ui.label(RichText::new(title.to_uppercase()).font(theme::heavy(22.0)).color(theme::text()).extra_letter_spacing(1.0));
             if !subtitle.is_empty() {
-                ui.add(egui::Label::new(RichText::new(subtitle).size(13.0).color(TEXT_DIM)).truncate());
+                ui.add(egui::Label::new(RichText::new(subtitle).size(13.0).color(theme::text_dim())).truncate());
             }
         });
         ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
@@ -93,11 +93,11 @@ pub fn page_header(ui: &mut Ui, title: &str, subtitle: &str, actions: impl FnOnc
 /// A hairline across the available width.
 pub fn divider(ui: &mut Ui) {
     let (rect, _) = ui.allocate_exact_size(vec2(ui.available_width(), 1.0), Sense::hover());
-    ui.painter().hline(rect.x_range(), rect.center().y, Stroke::new(1.0_f32, BORDER));
+    ui.painter().hline(rect.x_range(), rect.center().y, Stroke::new(1.0_f32, theme::border()));
 }
 
 fn panel_frame() -> Frame {
-    Frame::new().fill(SURFACE).stroke(Stroke::new(1.0_f32, BORDER)).corner_radius(CornerRadius::same(RADIUS))
+    Frame::new().fill(theme::surface()).stroke(Stroke::new(1.0_f32, theme::border())).corner_radius(CornerRadius::same(RADIUS))
 }
 
 /// One group of settings under a title: a card, or a heading over a hairline,
@@ -158,7 +158,7 @@ fn stacked_row(ui: &mut Ui, label: &str, help_text: &str, control: impl FnOnce(&
         ui.spacing_mut().item_spacing.y = 8.0;
         ui.vertical(|ui| {
             ui.spacing_mut().item_spacing.y = 2.0;
-            ui.add(egui::Label::new(RichText::new(label).size(14.0).color(TEXT)).wrap());
+            ui.add(egui::Label::new(RichText::new(label).size(14.0).color(theme::text())).wrap());
             if !help_text.is_empty() {
                 help(ui, help_text);
             }
@@ -177,7 +177,7 @@ fn label_column(ui: &mut Ui, width: f32, label: &str, help_text: &str) {
         ui.set_width(width);
         ui.spacing_mut().item_spacing.y = 2.0;
         ui.add_space(6.0);
-        ui.add(egui::Label::new(RichText::new(label).size(14.0).color(TEXT)).wrap());
+        ui.add(egui::Label::new(RichText::new(label).size(14.0).color(theme::text())).wrap());
         if !help_text.is_empty() {
             help(ui, help_text);
         }
@@ -201,7 +201,7 @@ pub fn action_row(ui: &mut Ui, label: &str, help_text: &str, control_width: f32,
 /// A label and a value, read-only.
 pub fn fact(ui: &mut Ui, label: &str, value: &str) {
     row(ui, label, "", |ui| {
-        ui.add(egui::Label::new(RichText::new(value).color(TEXT_DIM)).truncate());
+        ui.add(egui::Label::new(RichText::new(value).color(theme::text_dim())).truncate());
     });
 }
 
@@ -247,9 +247,20 @@ pub const SLOT_W: f32 = 300.0;
 /// How far a card's contents sit in from its edge.
 const CARD_PAD: i8 = 20;
 /// The strip along the bottom of a card that holds its commands.
-const FOOTER: Color32 = Color32::from_rgb(0x17, 0x19, 0x1B);
-const DANGER_EDGE: Color32 = Color32::from_rgb(0x5A, 0x2A, 0x30);
-const DANGER_FOOTER: Color32 = Color32::from_rgb(0x1F, 0x15, 0x17);
+/// A panel's footer: a step away from the panel, towards the page.
+fn footer() -> Color32 {
+    if theme::palette().dark { Color32::from_rgb(0x17, 0x19, 0x1B) } else { Color32::from_rgb(0xF5, 0xF6, 0xF7) }
+}
+
+/// The edge of a panel whose actions cannot be undone: a muted red.
+fn danger_edge() -> Color32 {
+    if theme::palette().dark { Color32::from_rgb(0x5A, 0x2A, 0x30) } else { Color32::from_rgb(0xE8, 0xB4, 0xB8) }
+}
+
+/// That panel's footer, washed with the same red.
+fn danger_footer() -> Color32 {
+    if theme::palette().dark { Color32::from_rgb(0x1F, 0x15, 0x17) } else { Color32::from_rgb(0xFC, 0xF1, 0xF2) }
+}
 
 /// The width a page of settings reads best at, in the current look: a list
 /// narrower, as there are no boxes to hold the eye.
@@ -284,7 +295,7 @@ fn title_row(ui: &mut Ui, title: &str, tone: Tone, indent: f32, height: f32, hea
     ui.allocate_ui_with_layout(vec2(width, height), Layout::left_to_right(Align::Center), |ui| {
         ui.set_min_size(vec2(width, height));
         ui.add_space(indent);
-        let colour = if tone == Tone::Danger { DANGER } else { TEXT };
+        let colour = if tone == Tone::Danger { theme::danger() } else { theme::text() };
         ui.label(RichText::new(title).font(theme::bold(15.0)).color(colour));
         ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
             ui.spacing_mut().item_spacing.x = 10.0;
@@ -301,9 +312,9 @@ fn boxed<R>(ui: &mut Ui, title: &str, tone: Tone, head: impl FnOnce(&mut Ui), ad
     let footer = Cell::new(false);
     match look() {
         Look::Cards => {
-            let edge = if tone == Tone::Danger { DANGER_EDGE } else { BORDER };
+            let edge = if tone == Tone::Danger { danger_edge() } else { theme::border() };
             Frame::new()
-                .fill(SURFACE)
+                .fill(theme::surface())
                 .stroke(Stroke::new(1.0_f32, edge))
                 .corner_radius(CornerRadius::same(RADIUS))
                 .inner_margin(Margin::same(1))
@@ -347,7 +358,7 @@ fn boxed<R>(ui: &mut Ui, title: &str, tone: Tone, head: impl FnOnce(&mut Ui), ad
             if tone == Tone::Danger {
                 // The one box in the list look: where nothing can be undone.
                 Frame::new()
-                    .stroke(Stroke::new(1.0_f32, DANGER_EDGE))
+                    .stroke(Stroke::new(1.0_f32, danger_edge()))
                     .corner_radius(CornerRadius::same(RADIUS))
                     .inner_margin(Margin { left: 16, right: 16, top: 0, bottom: 8 })
                     .show(ui, |ui| body(ui, 0.0))
@@ -372,22 +383,22 @@ pub enum Standing {
 impl Standing {
     pub fn colour(self) -> Color32 {
         match self {
-            Standing::On => ACCENT,
-            Standing::Off => TEXT_FAINT,
-            Standing::Problem => theme::WARN,
-            Standing::Plain => theme::INFO,
+            Standing::On => theme::accent(),
+            Standing::Off => theme::text_faint(),
+            Standing::Problem => theme::warn(),
+            Standing::Plain => theme::info(),
         }
     }
 }
 
 /// A light and a few words in a pill: how something stands.
 pub fn state_pill(ui: &mut Ui, standing: Standing, text: &str) -> Response {
-    let text = galley(ui, text, theme::body(12.0), TEXT_DIM, 0.0);
+    let text = galley(ui, text, theme::body(12.0), theme::text_dim(), 0.0);
     let (rect, response) = ui.allocate_exact_size(vec2(text.size().x + 30.0, 24.0), Sense::hover());
     let painter = ui.painter();
-    painter.rect(rect, CornerRadius::same(12), SURFACE_HI, Stroke::new(1.0_f32, BORDER), StrokeKind::Inside);
+    painter.rect(rect, CornerRadius::same(12), theme::surface_hi(), Stroke::new(1.0_f32, theme::border()), StrokeKind::Inside);
     painter.circle_filled(pos2(rect.left() + 12.0, rect.center().y), 3.5, standing.colour());
-    painter.galley(pos2(rect.left() + 21.0, rect.center().y - text.size().y / 2.0), text, TEXT_DIM);
+    painter.galley(pos2(rect.left() + 21.0, rect.center().y - text.size().y / 2.0), text, theme::text_dim());
     response
 }
 
@@ -410,7 +421,7 @@ impl Group<'_> {
 
     /// What the group is for, before its first row: a line or two.
     pub fn intro(&mut self, text: &str) {
-        self.ui.add(egui::Label::new(RichText::new(text).size(13.0).color(TEXT_DIM)).wrap());
+        self.ui.add(egui::Label::new(RichText::new(text).size(13.0).color(theme::text_dim())).wrap());
     }
 
     /// One setting: its name and help on the left, `control` at the right end.
@@ -458,7 +469,7 @@ impl Group<'_> {
     /// A value to read, not change. It has no help, so it may take more room.
     pub fn value(&mut self, label: &str, value: &str) {
         self.row_wide(label, "", 560.0, |ui| {
-            ui.add(egui::Label::new(RichText::new(value).color(TEXT_DIM)).truncate());
+            ui.add(egui::Label::new(RichText::new(value).color(theme::text_dim())).truncate());
         });
     }
 
@@ -485,12 +496,12 @@ impl Group<'_> {
 
     /// More about the row above: muted, after an (i).
     pub fn note(&mut self, text: &str) {
-        note(self.ui, theme::icon::INFO, TEXT_FAINT, text);
+        note(self.ui, theme::icon::INFO, theme::text_faint(), text);
     }
 
     /// Something wrong with the row above, in the warning colour.
     pub fn warning(&mut self, text: &str) {
-        note(self.ui, theme::icon::WARNING, theme::WARN, text);
+        note(self.ui, theme::icon::WARNING, theme::warn(), text);
     }
 
     /// Commands for the whole group: the strip along the bottom of a card, or
@@ -511,18 +522,18 @@ impl Group<'_> {
                 let (rect, _) = ui.allocate_exact_size(vec2(width, 52.0), Sense::hover());
                 let side = (CARD_PAD - 1) as f32;
                 let strip = Rect::from_min_max(pos2(rect.left() - side, rect.top()), pos2(rect.right() + side, rect.bottom()));
-                let (fill, edge) = if self.tone == Tone::Danger { (DANGER_FOOTER, DANGER_EDGE) } else { (FOOTER, BORDER) };
+                let (fill, edge) = if self.tone == Tone::Danger { (danger_footer(), danger_edge()) } else { (footer(), theme::border()) };
                 let round = RADIUS.saturating_sub(1);
                 ui.painter().rect_filled(strip, CornerRadius { nw: 0, ne: 0, sw: round, se: round }, fill);
                 ui.painter().hline(strip.x_range(), strip.top(), Stroke::new(1.0_f32, edge));
-                commands(ui, rect, hint, TEXT_DIM, add);
+                commands(ui, rect, hint, theme::text_dim(), add);
             }
             Look::List => {
                 self.next();
                 let ui = &mut *self.ui;
                 let width = ui.available_width();
                 let (rect, _) = ui.allocate_exact_size(vec2(width, CONTROL_H), Sense::hover());
-                commands(ui, rect, hint, TEXT_FAINT, add);
+                commands(ui, rect, hint, theme::text_faint(), add);
             }
         }
     }
@@ -551,19 +562,19 @@ fn fact_grid(ui: &mut Ui, facts: &[(&str, String)]) {
     let cell = vec2(width / per_line as f32, 58.0);
     let (rect, _) = ui.allocate_exact_size(vec2(width, cell.y * lines as f32), Sense::hover());
     let painter = ui.painter();
-    painter.rect_stroke(rect, CornerRadius::same(RADIUS_SM + 1), Stroke::new(1.0_f32, BORDER), StrokeKind::Inside);
+    painter.rect_stroke(rect, CornerRadius::same(RADIUS_SM + 1), Stroke::new(1.0_f32, theme::border()), StrokeKind::Inside);
     for line in 1..lines {
-        painter.hline(rect.x_range(), rect.top() + cell.y * line as f32, Stroke::new(1.0_f32, BORDER));
+        painter.hline(rect.x_range(), rect.top() + cell.y * line as f32, Stroke::new(1.0_f32, theme::border()));
     }
     for (index, (label, value)) in facts.iter().enumerate() {
         let (line, column) = (index / per_line, index % per_line);
         let min = rect.min + vec2(cell.x * column as f32, cell.y * line as f32);
         if column > 0 {
-            painter.vline(min.x, min.y..=min.y + cell.y, Stroke::new(1.0_f32, BORDER));
+            painter.vline(min.x, min.y..=min.y + cell.y, Stroke::new(1.0_f32, theme::border()));
         }
         let room = cell.x - 28.0;
-        painter.galley(min + vec2(14.0, 11.0), galley_fit(ui, label, theme::body(12.0), TEXT_FAINT, room), TEXT_FAINT);
-        painter.galley(min + vec2(14.0, 29.0), galley_fit(ui, value, theme::body(14.0), TEXT, room), TEXT);
+        painter.galley(min + vec2(14.0, 11.0), galley_fit(ui, label, theme::body(12.0), theme::text_faint(), room), theme::text_faint());
+        painter.galley(min + vec2(14.0, 29.0), galley_fit(ui, value, theme::body(14.0), theme::text(), room), theme::text());
     }
 }
 
@@ -651,7 +662,7 @@ pub struct Tile<'a> {
 pub fn caption(ui: &mut Ui, title: &str) {
     ui.vertical(|ui| {
         ui.spacing_mut().item_spacing.y = 6.0;
-        ui.label(RichText::new(title).font(theme::bold(15.0)).color(TEXT));
+        ui.label(RichText::new(title).font(theme::bold(15.0)).color(theme::text()));
         if look() == Look::List {
             divider(ui);
         }
@@ -669,18 +680,18 @@ pub fn tiles(ui: &mut Ui, tiles: &[Tile]) -> Option<usize> {
 
 /// A square with an icon in it: the face of an integration.
 fn glyph_square(painter: &egui::Painter, rect: Rect, glyph: &str, size: f32) {
-    painter.rect(rect, CornerRadius::same(RADIUS), SURFACE_HI, Stroke::new(1.0_f32, BORDER), StrokeKind::Inside);
-    painter.text(rect.center(), Align2::CENTER_CENTER, glyph, theme::icon_font(size), ACCENT);
+    painter.rect(rect, CornerRadius::same(RADIUS), theme::surface_hi(), Stroke::new(1.0_f32, theme::border()), StrokeKind::Inside);
+    painter.text(rect.center(), Align2::CENTER_CENTER, glyph, theme::icon_font(size), theme::accent());
 }
 
 /// A [`state_pill`] painted with its right end at `right`.
 fn paint_pill(ui: &Ui, right: egui::Pos2, standing: Standing, text: &str) -> Rect {
-    let text = galley(ui, text, theme::body(12.0), TEXT_DIM, 0.0);
+    let text = galley(ui, text, theme::body(12.0), theme::text_dim(), 0.0);
     let rect = Rect::from_min_max(pos2(right.x - text.size().x - 30.0, right.y - 12.0), pos2(right.x, right.y + 12.0));
     let painter = ui.painter();
-    painter.rect(rect, CornerRadius::same(12), SURFACE_HI, Stroke::new(1.0_f32, BORDER), StrokeKind::Inside);
+    painter.rect(rect, CornerRadius::same(12), theme::surface_hi(), Stroke::new(1.0_f32, theme::border()), StrokeKind::Inside);
     painter.circle_filled(pos2(rect.left() + 12.0, rect.center().y), 3.5, standing.colour());
-    painter.galley(pos2(rect.left() + 21.0, rect.center().y - text.size().y / 2.0), text, TEXT_DIM);
+    painter.galley(pos2(rect.left() + 21.0, rect.center().y - text.size().y / 2.0), text, theme::text_dim());
     rect
 }
 
@@ -708,16 +719,16 @@ fn tile_grid(ui: &mut Ui, tiles: &[Tile]) -> Option<usize> {
                 let r = Rect::from_min_size(rect.min + vec2(column as f32 * (tile_w + gap), 0.0), vec2(tile_w, height));
                 let response = ui.interact(r, ui.id().with(("tile", index)), Sense::click());
                 let hovered = response.hovered();
-                let edge = if hovered { BORDER_HI } else { BORDER };
-                ui.painter().rect(r, CornerRadius::same(RADIUS), if hovered { SURFACE_HOVER } else { SURFACE }, Stroke::new(1.0_f32, edge), StrokeKind::Inside);
+                let edge = if hovered { theme::border_hi() } else { theme::border() };
+                ui.painter().rect(r, CornerRadius::same(RADIUS), if hovered { theme::surface_hover() } else { theme::surface() }, Stroke::new(1.0_f32, edge), StrokeKind::Inside);
                 glyph_square(ui.painter(), Rect::from_min_size(r.min + vec2(18.0, 18.0), vec2(38.0, 38.0)), tile.glyph, 18.0);
                 if !tile.state.is_empty() {
                     paint_pill(ui, pos2(r.right() - 16.0, r.top() + 30.0), tile.standing, tile.state);
                 }
-                let title = galley_fit(ui, tile.title, theme::bold(15.0), TEXT, tile_w - 36.0);
-                ui.painter().galley(r.min + vec2(18.0, 70.0), title, TEXT);
-                let text = two_lines(ui, tile.text, 12.5, TEXT_DIM, tile_w - 36.0);
-                ui.painter().galley(r.min + vec2(18.0, 94.0), text, TEXT_DIM);
+                let title = galley_fit(ui, tile.title, theme::bold(15.0), theme::text(), tile_w - 36.0);
+                ui.painter().galley(r.min + vec2(18.0, 70.0), title, theme::text());
+                let text = two_lines(ui, tile.text, 12.5, theme::text_dim(), tile_w - 36.0);
+                ui.painter().galley(r.min + vec2(18.0, 94.0), text, theme::text_dim());
                 if response.on_hover_cursor(egui::CursorIcon::PointingHand).clicked() {
                     clicked = Some(index);
                 }
@@ -739,17 +750,17 @@ fn tile_rows(ui: &mut Ui, tiles: &[Tile]) -> Option<usize> {
             let (rect, response) = ui.allocate_exact_size(vec2(width, 66.0), Sense::click());
             let hovered = response.hovered();
             if hovered {
-                ui.painter().rect_filled(rect.shrink2(vec2(0.0, 3.0)), CornerRadius::same(RADIUS_SM), SURFACE);
+                ui.painter().rect_filled(rect.shrink2(vec2(0.0, 3.0)), CornerRadius::same(RADIUS_SM), theme::surface());
             }
             glyph_square(ui.painter(), Rect::from_center_size(pos2(rect.left() + 26.0, rect.center().y), vec2(34.0, 34.0)), tile.glyph, 16.0);
             let chevron = pos2(rect.right() - 14.0, rect.center().y);
-            ui.painter().text(chevron, Align2::CENTER_CENTER, theme::icon::CHEVRON_RIGHT, theme::icon_font(12.0), if hovered { TEXT } else { TEXT_FAINT });
+            ui.painter().text(chevron, Align2::CENTER_CENTER, theme::icon::CHEVRON_RIGHT, theme::icon_font(12.0), if hovered { theme::text() } else { theme::text_faint() });
             let pill = if tile.state.is_empty() { chevron.x - 14.0 } else { paint_pill(ui, pos2(chevron.x - 18.0, rect.center().y), tile.standing, tile.state).left() };
             let room = pill - rect.left() - 56.0 - 16.0;
-            let title = galley_fit(ui, tile.title, theme::bold(14.5), TEXT, room);
-            ui.painter().galley(pos2(rect.left() + 56.0, rect.center().y - 19.0), title, TEXT);
-            let text = galley_fit(ui, tile.text, theme::body(12.5), TEXT_DIM, room);
-            ui.painter().galley(pos2(rect.left() + 56.0, rect.center().y + 2.0), text, TEXT_DIM);
+            let title = galley_fit(ui, tile.title, theme::bold(14.5), theme::text(), room);
+            ui.painter().galley(pos2(rect.left() + 56.0, rect.center().y - 19.0), title, theme::text());
+            let text = galley_fit(ui, tile.text, theme::body(12.5), theme::text_dim(), room);
+            ui.painter().galley(pos2(rect.left() + 56.0, rect.center().y + 2.0), text, theme::text_dim());
             if response.on_hover_cursor(egui::CursorIcon::PointingHand).clicked() {
                 clicked = Some(index);
             }
@@ -770,15 +781,15 @@ pub fn detail_header(ui: &mut Ui, parent: &str, tile: &Tile, on: Option<&mut boo
         ui.horizontal(|ui| {
             ui.spacing_mut().item_spacing.x = 6.0;
             let mut job = LayoutJob::default();
-            job.append(theme::icon::BACK, 0.0, TextFormat { font_id: theme::icon_font(11.0), color: TEXT_DIM, valign: Align::Center, ..Default::default() });
-            job.append(&format!("  {parent}"), 0.0, TextFormat { font_id: theme::body(13.0), color: TEXT_DIM, valign: Align::Center, ..Default::default() });
+            job.append(theme::icon::BACK, 0.0, TextFormat { font_id: theme::icon_font(11.0), color: theme::text_dim(), valign: Align::Center, ..Default::default() });
+            job.append(&format!("  {parent}"), 0.0, TextFormat { font_id: theme::body(13.0), color: theme::text_dim(), valign: Align::Center, ..Default::default() });
             let response = ui.add(egui::Label::new(job).sense(Sense::click())).on_hover_cursor(egui::CursorIcon::PointingHand);
             if response.hovered() {
-                ui.painter().hline(response.rect.x_range(), response.rect.bottom(), Stroke::new(1.0_f32, TEXT_DIM));
+                ui.painter().hline(response.rect.x_range(), response.rect.bottom(), Stroke::new(1.0_f32, theme::text_dim()));
             }
             back = response.clicked();
-            ui.label(RichText::new("/").size(13.0).color(TEXT_FAINT));
-            ui.label(RichText::new(tile.title).size(13.0).color(TEXT));
+            ui.label(RichText::new("/").size(13.0).color(theme::text_faint()));
+            ui.label(RichText::new(tile.title).size(13.0).color(theme::text()));
         });
         let width = ui.available_width();
         ui.allocate_ui_with_layout(vec2(width, 60.0), Layout::left_to_right(Align::Center), |ui| {
@@ -797,8 +808,8 @@ pub fn detail_header(ui: &mut Ui, parent: &str, tile: &Tile, on: Option<&mut boo
                 ui.with_layout(Layout::top_down(Align::Min), |ui| {
                     ui.spacing_mut().item_spacing.y = 3.0;
                     ui.add_space(8.0);
-                    ui.add(egui::Label::new(RichText::new(tile.title).font(theme::bold(21.0)).color(TEXT)).truncate());
-                    ui.add(egui::Label::new(RichText::new(tile.text).size(13.0).color(TEXT_DIM)).truncate());
+                    ui.add(egui::Label::new(RichText::new(tile.title).font(theme::bold(21.0)).color(theme::text())).truncate());
+                    ui.add(egui::Label::new(RichText::new(tile.text).size(13.0).color(theme::text_dim())).truncate());
                 });
             });
         });
@@ -818,15 +829,15 @@ pub fn side_nav<T: PartialEq + Copy>(ui: &mut Ui, items: &[(T, &str, &str)], cur
             let hovered = response.hovered();
             let painter = ui.painter();
             if selected {
-                painter.rect_filled(rect, CornerRadius::same(RADIUS_SM), SURFACE_HI);
-                painter.rect_filled(Rect::from_min_size(rect.min + vec2(0.0, 8.0), vec2(3.0, rect.height() - 16.0)), CornerRadius::same(2), ACCENT);
+                painter.rect_filled(rect, CornerRadius::same(RADIUS_SM), theme::surface_hi());
+                painter.rect_filled(Rect::from_min_size(rect.min + vec2(0.0, 8.0), vec2(3.0, rect.height() - 16.0)), CornerRadius::same(2), theme::accent());
             } else if hovered {
-                painter.rect_filled(rect, CornerRadius::same(RADIUS_SM), SURFACE);
+                painter.rect_filled(rect, CornerRadius::same(RADIUS_SM), theme::surface());
             }
-            let tint = if selected { ACCENT } else if hovered { TEXT } else { TEXT_DIM };
+            let tint = if selected { theme::accent() } else if hovered { theme::text() } else { theme::text_dim() };
             painter.text(pos2(rect.left() + 20.0, rect.center().y), Align2::CENTER_CENTER, *glyph, theme::icon_font(14.0), tint);
-            let text = galley_fit(ui, label, theme::body(13.5), TEXT, rect.width() - 48.0);
-            let colour = if selected || hovered { TEXT } else { TEXT_DIM };
+            let text = galley_fit(ui, label, theme::body(13.5), theme::text(), rect.width() - 48.0);
+            let colour = if selected || hovered { theme::text() } else { theme::text_dim() };
             ui.painter().galley_with_override_text_color(pos2(rect.left() + 38.0, rect.center().y - text.size().y / 2.0), text, colour);
             if response.on_hover_cursor(egui::CursorIcon::PointingHand).clicked() && !selected {
                 *current = *value;
@@ -958,27 +969,27 @@ impl egui::Widget for Button<'_> {
         let enabled = self.enabled && ui.is_enabled();
         let font = if self.kind == Kind::Primary { theme::bold(13.5) } else { theme::body(13.5) };
         let pad = if self.height < CONTROL_H { 10.0 } else { 14.0 };
-        let icon_galley = self.glyph.map(|g| galley(ui, g, theme::icon_font(13.0), TEXT, 0.0));
+        let icon_galley = self.glyph.map(|g| galley(ui, g, theme::icon_font(13.0), theme::text(), 0.0));
         let icon_width = icon_galley.as_ref().map_or(0.0, |g| g.size().x + if self.text.is_empty() { 0.0 } else { 8.0 });
-        let natural = galley(ui, self.text, font.clone(), TEXT, 0.0);
+        let natural = galley(ui, self.text, font.clone(), theme::text(), 0.0);
         let width = self.width.unwrap_or((natural.size().x + icon_width + pad * 2.0).max(self.min_width).max(self.height));
-        let text = galley_fit(ui, self.text, font, TEXT, width - pad * 2.0 - icon_width);
+        let text = galley_fit(ui, self.text, font, theme::text(), width - pad * 2.0 - icon_width);
         let (rect, response) = ui.allocate_exact_size(vec2(width, self.height), if enabled { Sense::click() } else { Sense::hover() });
         if ui.is_rect_visible(rect) {
             let hovered = enabled && response.hovered();
             let pressed = enabled && response.is_pointer_button_down_on();
             let (fill, stroke, fg) = match self.kind {
-                Kind::Primary => (if pressed { ACCENT_DIM } else if hovered { ACCENT_HI } else { ACCENT }, Stroke::NONE, ON_ACCENT),
-                Kind::Secondary => (if pressed { SURFACE_HI } else if hovered { SURFACE_HOVER } else { SURFACE_HI }, Stroke::new(1.0_f32, if hovered { BORDER_HOVER } else { BORDER_HI }), TEXT),
-                Kind::Ghost => (if hovered { SURFACE_HI } else { Color32::TRANSPARENT }, Stroke::new(1.0_f32, if hovered { BORDER_HOVER } else { BORDER_HI }), TEXT),
-                Kind::Danger => (DANGER.gamma_multiply(if hovered { 0.2 } else { 0.1 }), Stroke::new(1.0_f32, DANGER.gamma_multiply(if hovered { 0.95 } else { 0.6 })), DANGER),
+                Kind::Primary => (if pressed { theme::accent_dim() } else if hovered { theme::accent_hi() } else { theme::accent() }, Stroke::NONE, theme::on_accent()),
+                Kind::Secondary => (if pressed { theme::surface_hi() } else if hovered { theme::surface_hover() } else { theme::surface_hi() }, Stroke::new(1.0_f32, if hovered { theme::border_hover() } else { theme::border_hi() }), theme::text()),
+                Kind::Ghost => (if hovered { theme::surface_hi() } else { Color32::TRANSPARENT }, Stroke::new(1.0_f32, if hovered { theme::border_hover() } else { theme::border_hi() }), theme::text()),
+                Kind::Danger => (theme::danger().gamma_multiply(if hovered { 0.2 } else { 0.1 }), Stroke::new(1.0_f32, theme::danger().gamma_multiply(if hovered { 0.95 } else { 0.6 })), theme::danger()),
             };
             let (fill, stroke, fg) = if enabled {
                 (fill, stroke, fg)
             } else if self.kind == Kind::Primary {
-                (ACCENT.gamma_multiply(0.3), stroke, ON_ACCENT)
+                (theme::accent().gamma_multiply(0.3), stroke, theme::on_accent())
             } else {
-                (fill, Stroke::new(1.0_f32, BORDER), TEXT_FAINT)
+                (fill, Stroke::new(1.0_f32, theme::border()), theme::text_faint())
             };
             let painter = ui.painter();
             painter.rect(rect, CornerRadius::same(RADIUS_SM), fill, stroke, StrokeKind::Inside);
@@ -1039,13 +1050,13 @@ impl egui::Widget for IconButton<'_> {
         let (rect, response) = ui.allocate_exact_size(vec2(self.size, self.size), if enabled { Sense::click() } else { Sense::hover() });
         if ui.is_rect_visible(rect) {
             let hovered = enabled && response.hovered();
-            let fill = if hovered { SURFACE_HOVER } else if self.on { SURFACE_HI } else { Color32::TRANSPARENT };
-            let stroke = Stroke::new(1.0_f32, if hovered { BORDER_HOVER } else if enabled { BORDER_HI } else { BORDER });
+            let fill = if hovered { theme::surface_hover() } else if self.on { theme::surface_hi() } else { Color32::TRANSPARENT };
+            let stroke = Stroke::new(1.0_f32, if hovered { theme::border_hover() } else if enabled { theme::border_hi() } else { theme::border() });
             let colour = match (enabled, self.danger, hovered) {
-                (false, _, _) => TEXT_FAINT.gamma_multiply(0.6),
-                (true, true, true) => DANGER,
-                (true, _, true) => TEXT,
-                (true, _, false) => TEXT_DIM,
+                (false, _, _) => theme::text_faint().gamma_multiply(0.6),
+                (true, true, true) => theme::danger(),
+                (true, _, true) => theme::text(),
+                (true, _, false) => theme::text_dim(),
             };
             ui.painter().rect(rect, CornerRadius::same(RADIUS_SM), fill, stroke, StrokeKind::Inside);
             ui.painter().text(rect.center(), Align2::CENTER_CENTER, self.glyph, theme::icon_font(self.size * 0.45), colour);
@@ -1066,10 +1077,10 @@ pub fn menu_button<R>(ui: &mut Ui, glyph: &str, text: &str, add: impl FnOnce(&mu
     let mut job = LayoutJob::default();
     let format = |font: FontId, color: Color32| TextFormat { font_id: font, color, valign: Align::Center, ..Default::default() };
     if !glyph.is_empty() {
-        job.append(glyph, 0.0, format(theme::icon_font(12.0), TEXT));
+        job.append(glyph, 0.0, format(theme::icon_font(12.0), theme::text()));
     }
-    job.append(text, if glyph.is_empty() { 0.0 } else { 8.0 }, format(theme::body(13.5), TEXT));
-    job.append(theme::icon::CHEVRON_DOWN, 8.0, format(theme::icon_font(9.0), TEXT_DIM));
+    job.append(text, if glyph.is_empty() { 0.0 } else { 8.0 }, format(theme::body(13.5), theme::text()));
+    job.append(theme::icon::CHEVRON_DOWN, 8.0, format(theme::icon_font(9.0), theme::text_dim()));
     ui.scope(|ui| {
         ui.spacing_mut().button_padding = vec2(10.0, 4.0);
         let button = egui::Button::new(job).min_size(vec2(0.0, CONTROL_H_SM));
@@ -1088,7 +1099,7 @@ pub fn menu_button<R>(ui: &mut Ui, glyph: &str, text: &str, add: impl FnOnce(&mu
 pub fn stacked<R>(ui: &mut Ui, label: &str, add: impl FnOnce(&mut Ui) -> R) -> R {
     ui.vertical(|ui| {
         ui.spacing_mut().item_spacing.y = 4.0;
-        ui.label(RichText::new(label).size(12.5).color(TEXT_DIM));
+        ui.label(RichText::new(label).size(12.5).color(theme::text_dim()));
         add(ui)
     })
     .inner
@@ -1105,7 +1116,7 @@ pub fn link_button(ui: &mut Ui, text: &str, url: &str) -> Response {
 
 /// An underlined link, for inside running text.
 pub fn link(ui: &mut Ui, text: &str, url: &str) {
-    ui.hyperlink_to(RichText::new(text).color(ACCENT), url);
+    ui.hyperlink_to(RichText::new(text).color(theme::accent()), url);
 }
 
 // -- input ------------------------------------------------------------------------------------
@@ -1125,13 +1136,13 @@ pub fn text_field(ui: &mut Ui, text: &mut String, hint: &str, width: f32) -> Res
     let width = if width.is_finite() { width } else { ui.available_width() };
     exact(ui, vec2(width, CONTROL_H), |ui| ui.add(
         TextEdit::singleline(text)
-            .hint_text(RichText::new(hint).color(TEXT_FAINT))
+            .hint_text(RichText::new(hint).color(theme::text_faint()))
             .font(theme::body(14.0))
             .margin(Margin::symmetric(10, 0))
             .min_size(vec2(width, CONTROL_H))
             .desired_width(width - 20.0)
             .vertical_align(Align::Center)
-            .background_color(WELL),
+            .background_color(theme::well()),
     ))
 }
 
@@ -1140,12 +1151,12 @@ pub fn text_area(ui: &mut Ui, text: &mut String, hint: &str, rows: usize) -> Res
     let width = ui.available_width();
     ui.add(
         TextEdit::multiline(text)
-            .hint_text(RichText::new(hint).color(TEXT_FAINT))
+            .hint_text(RichText::new(hint).color(theme::text_faint()))
             .font(theme::body(14.0))
             .margin(Margin::symmetric(10, 8))
             .desired_rows(rows)
             .desired_width(width - 20.0)
-            .background_color(WELL),
+            .background_color(theme::well()),
     )
 }
 
@@ -1165,7 +1176,7 @@ pub fn number_field(ui: &mut Ui, id_salt: impl Hash, value: &mut f64, range: Ran
     let shown = |v: f64| format!("{v:.decimals$}");
     let focused = ui.memory(|m| m.has_focus(id));
     let mut text = if focused { ui.data(|d| d.get_temp::<String>(id)).unwrap_or_else(|| shown(*value)) } else { shown(*value) };
-    let unit = (!suffix.is_empty()).then(|| galley(ui, suffix, theme::body(12.0), TEXT_FAINT, 0.0));
+    let unit = (!suffix.is_empty()).then(|| galley(ui, suffix, theme::body(12.0), theme::text_faint(), 0.0));
     let right = 8.0 + unit.as_ref().map_or(0.0, |g| g.size().x + 4.0);
     let output = exact(ui, vec2(width, CONTROL_H), |ui| {
         TextEdit::singleline(&mut text)
@@ -1176,13 +1187,13 @@ pub fn number_field(ui: &mut Ui, id_salt: impl Hash, value: &mut f64, range: Ran
             .desired_width((width - 8.0 - right).max(16.0))
             .vertical_align(Align::Center)
             .horizontal_align(Align::Center)
-            .background_color(WELL)
+            .background_color(theme::well())
             .show(ui)
     });
     let response = output.response;
     if let Some(unit) = unit {
         let outer_right = response.rect.right() + right;
-        ui.painter().galley(pos2(outer_right - 8.0 - unit.size().x, response.rect.center().y - unit.size().y / 2.0), unit, TEXT_FAINT);
+        ui.painter().galley(pos2(outer_right - 8.0 - unit.size().x, response.rect.center().y - unit.size().y / 2.0), unit, theme::text_faint());
     }
     let mut changed = false;
     if response.has_focus() {
@@ -1226,10 +1237,10 @@ pub fn slider(ui: &mut Ui, value: &mut f64, range: RangeInclusive<f64>, step: f6
         let enabled = ui.is_enabled();
         let hovered = enabled && (response.hovered() || response.dragged());
         let painter = ui.painter();
-        painter.rect_filled(track, CornerRadius::same(2), BORDER_HI);
-        painter.rect_filled(Rect::from_min_max(track.min, pos2(x, track.max.y)), CornerRadius::same(2), if enabled { ACCENT } else { TEXT_FAINT });
+        painter.rect_filled(track, CornerRadius::same(2), theme::border_hi());
+        painter.rect_filled(Rect::from_min_max(track.min, pos2(x, track.max.y)), CornerRadius::same(2), if enabled { theme::accent() } else { theme::text_faint() });
         let centre = pos2(x, track.center().y);
-        painter.circle(centre, 8.0, if enabled { TEXT } else { TEXT_DIM }, Stroke::new(2.0_f32, if hovered { ACCENT } else { theme::SURFACE }));
+        painter.circle(centre, 8.0, if enabled { theme::text() } else { theme::text_dim() }, Stroke::new(2.0_f32, if hovered { theme::accent() } else { theme::surface() }));
     }
     if ui.is_enabled() {
         response.on_hover_cursor(egui::CursorIcon::PointingHand)
@@ -1259,7 +1270,7 @@ pub fn select<R>(ui: &mut Ui, id_salt: impl Hash, selected: impl Into<WidgetText
     ui.scope(|ui| {
         let widgets = &mut ui.visuals_mut().widgets;
         for w in [&mut widgets.inactive, &mut widgets.hovered, &mut widgets.active, &mut widgets.open] {
-            w.weak_bg_fill = WELL;
+            w.weak_bg_fill = theme::well();
         }
         ui.spacing_mut().button_padding = vec2(10.0, 6.0);
         egui::ComboBox::from_id_salt(id_salt)
@@ -1287,15 +1298,15 @@ pub fn option(ui: &mut Ui, selected: bool, text: &str) -> Response {
     let hovered = response.hovered();
     let painter = ui.painter();
     if selected {
-        painter.rect_filled(rect, CornerRadius::same(RADIUS_SM - 1), SURFACE_ACTIVE);
+        painter.rect_filled(rect, CornerRadius::same(RADIUS_SM - 1), theme::surface_active());
     } else if hovered {
-        painter.rect_filled(rect, CornerRadius::same(RADIUS_SM - 1), SURFACE_HOVER);
+        painter.rect_filled(rect, CornerRadius::same(RADIUS_SM - 1), theme::surface_hover());
     }
-    let colour = if selected || hovered { TEXT } else { TEXT_DIM };
+    let colour = if selected || hovered { theme::text() } else { theme::text_dim() };
     let label = galley_fit(ui, text, theme::body(14.0), colour, rect.width() - 40.0);
     painter.galley(pos2(rect.left() + 10.0, rect.center().y - label.size().y / 2.0), label, colour);
     if selected {
-        painter.text(pos2(rect.right() - 12.0, rect.center().y), Align2::RIGHT_CENTER, theme::icon::CHECK, theme::icon_font(11.0), ACCENT);
+        painter.text(pos2(rect.right() - 12.0, rect.center().y), Align2::RIGHT_CENTER, theme::icon::CHECK, theme::icon_font(11.0), theme::accent());
     }
     response.on_hover_cursor(egui::CursorIcon::PointingHand)
 }
@@ -1310,12 +1321,12 @@ pub fn toggle(ui: &mut Ui, on: &mut bool) -> Response {
     }
     let t = ui.ctx().animate_bool_with_time(response.id, *on, 0.12);
     let hovered = ui.is_enabled() && response.hovered();
-    let track = SURFACE_HI.lerp_to_gamma(ACCENT, t);
-    let edge = (if hovered { BORDER_HOVER } else { BORDER_HI }).lerp_to_gamma(ACCENT, t);
+    let track = theme::surface_hi().lerp_to_gamma(theme::accent(), t);
+    let edge = (if hovered { theme::border_hover() } else { theme::border_hi() }).lerp_to_gamma(theme::accent(), t);
     let painter = ui.painter();
     painter.rect(rect, CornerRadius::same(11), track, Stroke::new(1.0_f32, edge), StrokeKind::Inside);
     let x = egui::lerp(rect.left() + 11.0..=rect.right() - 11.0, t);
-    painter.circle_filled(pos2(x, rect.center().y), 7.0, TEXT_DIM.lerp_to_gamma(Color32::WHITE, t));
+    painter.circle_filled(pos2(x, rect.center().y), 7.0, theme::text_dim().lerp_to_gamma(Color32::WHITE, t));
     if ui.is_enabled() {
         response.on_hover_cursor(egui::CursorIcon::PointingHand)
     } else {
@@ -1343,14 +1354,14 @@ pub fn toggle_row(ui: &mut Ui, label: &str, help_text: &str, on: &mut bool) -> b
 /// type is the same either way, so nothing moves. True when it changed.
 pub fn segmented<T: PartialEq + Clone>(ui: &mut Ui, options: &[(T, String)], current: &mut T) -> bool {
     let font = theme::body(13.5);
-    let widest = options.iter().map(|(_, label)| galley(ui, label, font.clone(), TEXT, 0.0).size().x).fold(0.0_f32, f32::max);
+    let widest = options.iter().map(|(_, label)| galley(ui, label, font.clone(), theme::text(), 0.0).size().x).fold(0.0_f32, f32::max);
     // Squeezed, labels cut short, rather than run past the edge.
     let fits = ((ui.available_width() - 4.0) / options.len().max(1) as f32).floor();
     let segment = (widest + 28.0).max(52.0).min(fits.max(44.0));
     let size = vec2(segment * options.len() as f32 + 4.0, CONTROL_H);
     let (rect, response) = ui.allocate_exact_size(size, Sense::hover());
     let painter = ui.painter().clone();
-    painter.rect(rect, CornerRadius::same(RADIUS_SM), WELL, Stroke::new(1.0_f32, BORDER_HI), StrokeKind::Inside);
+    painter.rect(rect, CornerRadius::same(RADIUS_SM), theme::well(), Stroke::new(1.0_f32, theme::border_hi()), StrokeKind::Inside);
     let mut changed = false;
     for (i, (value, label)) in options.iter().enumerate() {
         let cell = Rect::from_min_size(rect.min + vec2(2.0 + segment * i as f32, 2.0), vec2(segment, CONTROL_H - 4.0));
@@ -1358,11 +1369,11 @@ pub fn segmented<T: PartialEq + Clone>(ui: &mut Ui, options: &[(T, String)], cur
         let selected = value == current;
         let hovered = ui.is_enabled() && hit.hovered();
         if selected {
-            painter.rect(cell, CornerRadius::same(RADIUS_SM - 1), SURFACE_ACTIVE, Stroke::new(1.0_f32, ACCENT.gamma_multiply(0.8)), StrokeKind::Inside);
+            painter.rect(cell, CornerRadius::same(RADIUS_SM - 1), theme::surface_active(), Stroke::new(1.0_f32, theme::accent().gamma_multiply(0.8)), StrokeKind::Inside);
         } else if hovered {
-            painter.rect_filled(cell, CornerRadius::same(RADIUS_SM - 1), SURFACE_HI);
+            painter.rect_filled(cell, CornerRadius::same(RADIUS_SM - 1), theme::surface_hi());
         }
-        let colour = if selected || hovered { TEXT } else { TEXT_DIM };
+        let colour = if selected || hovered { theme::text() } else { theme::text_dim() };
         let text = galley_fit(ui, label, font.clone(), colour, segment - 12.0);
         painter.galley(cell.center() - text.size() / 2.0, text, colour);
         if hit.on_hover_cursor(egui::CursorIcon::PointingHand).clicked() && !selected {
@@ -1379,19 +1390,19 @@ pub fn tabs<T: PartialEq + Copy>(ui: &mut Ui, options: &[(T, &str)], current: &m
     let height = 42.0;
     let (bar, response) = ui.allocate_exact_size(vec2(ui.available_width(), height), Sense::hover());
     let painter = ui.painter().clone();
-    painter.hline(bar.x_range(), bar.bottom() - 0.5, Stroke::new(1.0_f32, BORDER));
+    painter.hline(bar.x_range(), bar.bottom() - 0.5, Stroke::new(1.0_f32, theme::border()));
     let mut x = bar.left();
     let mut changed = false;
     for (i, (value, label)) in options.iter().enumerate() {
-        let text = galley(ui, &label.to_uppercase(), theme::bold(12.5), TEXT, 1.0);
+        let text = galley(ui, &label.to_uppercase(), theme::bold(12.5), theme::text(), 1.0);
         let width = text.size().x + 32.0;
         let cell = Rect::from_min_size(pos2(x, bar.top()), vec2(width, height));
         let hit = ui.interact(cell, response.id.with(i), Sense::click());
         let selected = value == current;
-        let colour = if selected || hit.hovered() { TEXT } else { TEXT_DIM };
+        let colour = if selected || hit.hovered() { theme::text() } else { theme::text_dim() };
         painter.galley_with_override_text_color(pos2(cell.left() + 16.0, cell.center().y - text.size().y / 2.0), text, colour);
         if selected {
-            painter.rect_filled(Rect::from_min_max(pos2(cell.left() + 8.0, bar.bottom() - 2.0), pos2(cell.right() - 8.0, bar.bottom())), CornerRadius::same(1), ACCENT);
+            painter.rect_filled(Rect::from_min_max(pos2(cell.left() + 8.0, bar.bottom() - 2.0), pos2(cell.right() - 8.0, bar.bottom())), CornerRadius::same(1), theme::accent());
         }
         if hit.on_hover_cursor(egui::CursorIcon::PointingHand).clicked() && !selected {
             *current = *value;
@@ -1407,11 +1418,11 @@ pub fn tabs<T: PartialEq + Copy>(ui: &mut Ui, options: &[(T, &str)], current: &m
 pub fn list_row<R>(ui: &mut Ui, selected: bool, height: f32, add: impl FnOnce(&mut Ui) -> R) -> (Response, R) {
     let (rect, response) = ui.allocate_exact_size(vec2(ui.available_width(), height), Sense::click());
     let hovered = ui.rect_contains_pointer(rect) && ui.is_enabled();
-    let fill = if selected { SURFACE_ACTIVE } else if hovered { SURFACE_HOVER } else { SURFACE_HI };
-    let stroke = Stroke::new(1.0_f32, if selected { ACCENT.gamma_multiply(0.7) } else if hovered { BORDER_HI } else { Color32::TRANSPARENT });
+    let fill = if selected { theme::surface_active() } else if hovered { theme::surface_hover() } else { theme::surface_hi() };
+    let stroke = Stroke::new(1.0_f32, if selected { theme::accent().gamma_multiply(0.7) } else if hovered { theme::border_hi() } else { Color32::TRANSPARENT });
     ui.painter().rect(rect, CornerRadius::same(RADIUS_SM), fill, stroke, StrokeKind::Inside);
     if selected {
-        ui.painter().rect_filled(Rect::from_min_size(rect.min + vec2(0.0, 6.0), vec2(3.0, rect.height() - 12.0)), CornerRadius::same(2), ACCENT);
+        ui.painter().rect_filled(Rect::from_min_size(rect.min + vec2(0.0, 6.0), vec2(3.0, rect.height() - 12.0)), CornerRadius::same(2), theme::accent());
     }
     let mut child = ui.new_child(UiBuilder::new().max_rect(rect.shrink2(vec2(12.0, 0.0))).layout(Layout::left_to_right(Align::Center)));
     child.spacing_mut().item_spacing.x = 8.0;
@@ -1433,10 +1444,10 @@ pub fn badge(ui: &mut Ui, text: &str, colour: Color32) -> Response {
 
 /// A neutral fact about something, in a box.
 pub fn chip(ui: &mut Ui, text: &str) -> Response {
-    let text = galley(ui, text, theme::body(12.5), TEXT_DIM, 0.0);
+    let text = galley(ui, text, theme::body(12.5), theme::text_dim(), 0.0);
     let (rect, response) = ui.allocate_exact_size(text.size() + vec2(18.0, 6.0), Sense::hover());
-    ui.painter().rect(rect, CornerRadius::same(RADIUS_SM - 1), SURFACE_HI, Stroke::new(1.0_f32, BORDER), StrokeKind::Inside);
-    ui.painter().galley(rect.center() - text.size() / 2.0, text, TEXT_DIM);
+    ui.painter().rect(rect, CornerRadius::same(RADIUS_SM - 1), theme::surface_hi(), Stroke::new(1.0_f32, theme::border()), StrokeKind::Inside);
+    ui.painter().galley(rect.center() - text.size() / 2.0, text, theme::text_dim());
     response
 }
 
@@ -1455,7 +1466,7 @@ pub fn banner(ui: &mut Ui, colour: Color32, glyph: &str, title: &str, text: &str
                 icon(ui, glyph, 16.0, colour);
                 ui.vertical(|ui| {
                     ui.spacing_mut().item_spacing.y = 4.0;
-                    ui.label(RichText::new(title).font(theme::bold(14.0)).color(TEXT));
+                    ui.label(RichText::new(title).font(theme::bold(14.0)).color(theme::text()));
                     if !text.is_empty() {
                         ui.add(egui::Label::new(dim(text)).wrap());
                     }
@@ -1473,10 +1484,10 @@ pub fn empty_state(ui: &mut Ui, title: &str, text: &str, action: impl FnOnce(&mu
     ui.vertical_centered(|ui| {
         ui.add_space(24.0);
         let (rect, _) = ui.allocate_exact_size(vec2(56.0, 56.0), Sense::hover());
-        ui.painter().circle_stroke(rect.center(), 24.0, Stroke::new(2.0_f32, BORDER_HI));
-        ui.painter().circle_filled(rect.center(), 6.0, BORDER_HI);
+        ui.painter().circle_stroke(rect.center(), 24.0, Stroke::new(2.0_f32, theme::border_hi()));
+        ui.painter().circle_filled(rect.center(), 6.0, theme::border_hi());
         ui.add_space(10.0);
-        ui.label(RichText::new(title).font(theme::bold(16.0)).color(TEXT));
+        ui.label(RichText::new(title).font(theme::bold(16.0)).color(theme::text()));
         if !text.is_empty() {
             ui.set_max_width(520.0);
             ui.add(egui::Label::new(dim(text)).wrap());
@@ -1493,14 +1504,14 @@ pub fn status_dot(ui: &mut Ui, colour: Color32, text: &str) {
         ui.spacing_mut().item_spacing.x = 8.0;
         let (rect, _) = ui.allocate_exact_size(vec2(8.0, 16.0), Sense::hover());
         ui.painter().circle_filled(rect.center(), 4.0, colour);
-        ui.label(RichText::new(text).size(13.0).color(TEXT_DIM));
+        ui.label(RichText::new(text).size(13.0).color(theme::text_dim()));
     });
 }
 
 /// A key cap with a name on it, the way keys are shown.
 pub fn keycap(ui: &mut Ui, text: &str, width: f32, lit: bool) -> Response {
     let (rect, response) = ui.allocate_exact_size(vec2(width, 26.0), Sense::hover());
-    let (fill, stroke, colour) = if lit { (ACCENT, Stroke::NONE, ON_ACCENT) } else { (SURFACE_HOVER, Stroke::new(1.0_f32, BORDER_HOVER), TEXT) };
+    let (fill, stroke, colour) = if lit { (theme::accent(), Stroke::NONE, theme::on_accent()) } else { (theme::surface_hover(), Stroke::new(1.0_f32, theme::border_hover()), theme::text()) };
     ui.painter().rect(rect, CornerRadius::same(4), fill, stroke, StrokeKind::Inside);
     let text = galley_fit(ui, text, theme::bold(12.5), colour, width - 8.0);
     ui.painter().galley(rect.center() - text.size() / 2.0, text, colour);
@@ -1550,11 +1561,11 @@ pub fn swatch(ui: &mut Ui, colour: Color32, size: f32, selected: bool) -> Respon
     let painter = ui.painter();
     let hovered = ui.is_enabled() && response.hovered();
     painter.rect_filled(rect, CornerRadius::same(RADIUS_SM - 1), colour);
-    painter.rect_stroke(rect, CornerRadius::same(RADIUS_SM - 1), Stroke::new(1.0_f32, Color32::from_white_alpha(30)), StrokeKind::Inside);
+    painter.rect_stroke(rect, CornerRadius::same(RADIUS_SM - 1), Stroke::new(1.0_f32, if theme::palette().dark { Color32::from_white_alpha(30) } else { Color32::from_black_alpha(40) }), StrokeKind::Inside);
     if selected {
-        painter.rect_stroke(rect.expand(3.0), CornerRadius::same(RADIUS_SM + 2), Stroke::new(2.0_f32, TEXT), StrokeKind::Inside);
+        painter.rect_stroke(rect.expand(3.0), CornerRadius::same(RADIUS_SM + 2), Stroke::new(2.0_f32, theme::text()), StrokeKind::Inside);
     } else if hovered {
-        painter.rect_stroke(rect.expand(3.0), CornerRadius::same(RADIUS_SM + 2), Stroke::new(1.0_f32, BORDER_HOVER), StrokeKind::Inside);
+        painter.rect_stroke(rect.expand(3.0), CornerRadius::same(RADIUS_SM + 2), Stroke::new(1.0_f32, theme::border_hover()), StrokeKind::Inside);
     }
     if ui.is_enabled() {
         response.on_hover_cursor(egui::CursorIcon::PointingHand)
@@ -1579,7 +1590,7 @@ pub fn hex_field(ui: &mut Ui, id_salt: impl Hash, colour: &mut Color32, width: f
                 .min_size(vec2(width, CONTROL_H))
                 .desired_width(width - 20.0)
                 .vertical_align(Align::Center)
-                .background_color(WELL),
+                .background_color(theme::well()),
         )
     });
     let mut changed = false;
@@ -1654,7 +1665,7 @@ pub fn colour_picker(ui: &mut Ui, id_salt: impl Hash, colour: &mut Color32, widt
             }
         }
         painter.add(egui::Shape::mesh(mesh));
-        painter.rect_stroke(area, CornerRadius::same(2), Stroke::new(1.0_f32, BORDER_HI), StrokeKind::Outside);
+        painter.rect_stroke(area, CornerRadius::same(2), Stroke::new(1.0_f32, theme::border_hi()), StrokeKind::Outside);
         let at = pos2(area.left() + s * area.width(), area.top() + (1.0 - v) * area.height());
         painter.circle(at, 7.0, hsv(h, s, v), Stroke::new(2.0_f32, Color32::WHITE));
         painter.circle_stroke(at, 8.5, Stroke::new(1.0_f32, Color32::from_black_alpha(140)));

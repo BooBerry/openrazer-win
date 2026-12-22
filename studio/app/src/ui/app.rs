@@ -10,7 +10,7 @@ use crate::shell::{self, Tray, TrayAction};
 use crate::updates::{Phase, Status, Updater};
 use crate::worker::{self, Command, DaemonState, Device, Shared, Snapshot};
 use egui::{pos2, vec2, Align, Align2, Color32, CornerRadius, Frame, Layout, Margin, Rect, RichText, Sense, Stroke, StrokeKind};
-use openrazer_studio_core::theme::{self, icon, ACCENT, BORDER_HI, NAV, SURFACE, SURFACE_HI, TEXT, TEXT_DIM, TEXT_FAINT};
+use openrazer_studio_core::theme::{self, icon};
 use openrazer_studio_core::{install, t, tf, widgets};
 use std::collections::HashMap;
 use std::sync::mpsc::Sender;
@@ -102,6 +102,10 @@ pub struct App {
     tray_batteries: Vec<shell::BatteryIcon>,
     /// The taskbar the battery icons were last drawn for.
     tray_look: Option<shell::IconLook>,
+    /// Whether the window was opened see-through, for Mica.
+    see_through: bool,
+    /// The theme the interface and the window were last put in: light, Mica.
+    ui_theme: Option<(bool, bool)>,
     low_battery: super::battery::LowBattery,
     capture: Option<Capture>,
     /// The library macro the screenshot hook opened, so it is opened once.
@@ -154,9 +158,11 @@ struct Capture {
 }
 
 impl App {
-    pub fn new(cc: &eframe::CreationContext<'_>, background: bool) -> App {
+    pub fn new(cc: &eframe::CreationContext<'_>, background: bool, see_through: bool) -> App {
         let settings = Settings::load();
         openrazer_studio_core::i18n::set(settings.language);
+        let (light, mica) = chosen_theme(&settings, see_through);
+        theme::set(light, mica);
         theme::apply(&cc.egui_ctx);
         #[cfg(debug_assertions)]
         if std::env::var_os("OPENRAZER_STUDIO_DEBUG").is_some() {
@@ -210,6 +216,8 @@ impl App {
         let place = WindowMemory::start(&settings);
 
         App {
+            see_through,
+            ui_theme: None,
             shared,
             tx,
             images: Images::default(),
@@ -401,9 +409,49 @@ fn quit() {
     std::process::exit(0);
 }
 
+impl App {
+    /// Whether the window has Mica now: chosen when it opened.
+    pub fn mica_now(&self) -> bool {
+        self.see_through
+    }
+}
+
+/// The theme to draw in: light or not, and Mica or not.  For screenshots,
+/// `OPENRAZER_STUDIO_THEME=light` (or `dark`) wins over the settings.
+fn chosen_theme(settings: &Settings, see_through: bool) -> (bool, bool) {
+    use crate::settings::Theme;
+    let light = match std::env::var("OPENRAZER_STUDIO_THEME").as_deref() {
+        Ok("light") => true,
+        Ok("dark") => false,
+        _ => match settings.theme {
+            Theme::Dark => false,
+            Theme::Light => true,
+            Theme::Auto => !crate::taskbar::look().apps_dark,
+        },
+    };
+    (light, settings.mica && see_through)
+}
+
 impl eframe::App for App {
+    /// See-through under Mica, so the backdrop shows where the page does not
+    /// paint; the page's own colour otherwise.
+    fn clear_color(&self, _visuals: &egui::Visuals) -> [f32; 4] {
+        if theme::mica() { [0.0; 4] } else { theme::base().to_normalized_gamma_f32() }
+    }
+
     fn update(&mut self, ctx: &egui::Context, _frame: &mut eframe::Frame) {
         widgets::set_look(self.settings.look);
+        // The theme: looked at every frame, which comes every two seconds or
+        // so even in the tray, so that Auto follows Windows within seconds.
+        let wanted = chosen_theme(&self.settings, self.see_through);
+        if self.ui_theme != Some(wanted) {
+            theme::set(wanted.0, wanted.1);
+            theme::restyle(ctx);
+            if shell::window_theme(!wanted.0, wanted.1) {
+                self.ui_theme = Some(wanted);
+            }
+            ctx.request_repaint();
+        }
         if self.hide_frames > 0 {
             self.hide_frames -= 1;
             shell::hide();
@@ -464,10 +512,10 @@ impl eframe::App for App {
             .width_range(NAV_WIDTHS)
             .resizable(self.capture.is_none())
             .show_separator_line(true)
-            .frame(Frame::new().fill(NAV).inner_margin(Margin { left: 12, right: 12, top: 18, bottom: 14 }))
+            .frame(Frame::new().fill(theme::nav()).inner_margin(Margin { left: 12, right: 12, top: 18, bottom: 14 }))
             .show(ctx, |ui| self.nav(ui, &snap));
         self.remember_nav_width(ctx, nav.response.rect.width());
-        egui::CentralPanel::default().frame(Frame::new().fill(theme::BG).inner_margin(Margin { left: 32, right: 28, top: 20, bottom: 0 })).show(ctx, |ui| {
+        egui::CentralPanel::default().frame(Frame::new().fill(theme::bg()).inner_margin(Margin { left: 32, right: 28, top: 20, bottom: 0 })).show(ctx, |ui| {
             ui.set_max_width(ui.available_width().min(1480.0));
             self.page(ui, &snap)
         });
@@ -508,8 +556,8 @@ impl App {
             ui.add_space(4.0);
             ui.vertical(|ui| {
                 ui.spacing_mut().item_spacing.y = 0.0;
-                ui.label(RichText::new("OpenRazer").font(theme::bold(15.5)).color(TEXT));
-                ui.label(RichText::new("STUDIO").font(theme::bold(10.0)).color(ACCENT).extra_letter_spacing(2.6));
+                ui.label(RichText::new("OpenRazer").font(theme::bold(15.5)).color(theme::text()));
+                ui.label(RichText::new("STUDIO").font(theme::bold(10.0)).color(theme::accent()).extra_letter_spacing(2.6));
             });
         });
         ui.add_space(20.0);
@@ -549,7 +597,7 @@ impl App {
                 let after = ui.ctx().pointer_interact_pos().is_some_and(|p| p.y > response.rect.center().y);
                 if response.dnd_hover_payload::<super::order::Dragged>().is_some() {
                     let y = if after { response.rect.bottom() + 1.0 } else { response.rect.top() - 1.0 };
-                    ui.painter().hline(response.rect.x_range(), y, Stroke::new(2.0_f32, ACCENT));
+                    ui.painter().hline(response.rect.x_range(), y, Stroke::new(2.0_f32, theme::accent()));
                 }
                 if let Some(dragged) = response.dnd_release_payload::<super::order::Dragged>() {
                     dropped = Some((dragged.0, index + usize::from(after)));
@@ -590,24 +638,24 @@ impl App {
         let painter = ui.painter_at(rect);
         let x = thumb.right() + 10.0;
         let width = rect.right() - x - 8.0;
-        let name = widgets::galley_fit(ui, &title(device, snap), theme::body(13.5), TEXT, width);
-        painter.galley(pos2(x, rect.center().y - name.size().y + 1.0), name, if selected || response.hovered() { TEXT } else { TEXT_DIM });
+        let name = widgets::galley_fit(ui, &title(device, snap), theme::body(13.5), theme::text(), width);
+        painter.galley(pos2(x, rect.center().y - name.size().y + 1.0), name, if selected || response.hovered() { theme::text() } else { theme::text_dim() });
         let detail = snap.details.get(&device.serial);
         let mut line = kind_label(&device.kind).to_string();
         if let Some(level) = detail.and_then(|d| d.battery) {
             line = format!("{line} · {level:.0}%");
         }
-        let sub = widgets::galley_fit(ui, &line, theme::body(11.5), TEXT_FAINT, width);
-        painter.galley(pos2(x, rect.center().y + 1.0), sub, TEXT_FAINT);
+        let sub = widgets::galley_fit(ui, &line, theme::body(11.5), theme::text_faint(), width);
+        painter.galley(pos2(x, rect.center().y + 1.0), sub, theme::text_faint());
         response.on_hover_cursor(egui::CursorIcon::PointingHand).on_hover_text(&device.name)
     }
 
     fn daemon_status(&mut self, ui: &mut egui::Ui, snap: &Snapshot) {
         let (colour, text) = match &snap.daemon {
-            DaemonState::Running(info) if info["state"] == "starting" => (theme::WARN, t("Daemon starting…").to_string()),
-            DaemonState::Running(info) => (ACCENT, tf("Daemon {}", &[&info["version"].as_str().unwrap_or("?")])),
-            DaemonState::Connecting => (TEXT_FAINT, t("Connecting…").to_string()),
-            DaemonState::NotRunning(_) => (theme::DANGER, t("Daemon not running").to_string()),
+            DaemonState::Running(info) if info["state"] == "starting" => (theme::warn(), t("Daemon starting…").to_string()),
+            DaemonState::Running(info) => (theme::accent(), tf("Daemon {}", &[&info["version"].as_str().unwrap_or("?")])),
+            DaemonState::Connecting => (theme::text_faint(), t("Connecting…").to_string()),
+            DaemonState::NotRunning(_) => (theme::danger(), t("Daemon not running").to_string()),
         };
         let width = ui.available_width();
         ui.allocate_ui_with_layout(vec2(width, 52.0), Layout::top_down(Align::Min), |ui| {
@@ -619,24 +667,24 @@ impl App {
                 if snap.busy {
                     ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
                         ui.add_space(8.0);
-                        ui.add(egui::Spinner::new().size(12.0).color(TEXT_FAINT));
+                        ui.add(egui::Spinner::new().size(12.0).color(theme::text_faint()));
                     });
                 }
             });
             if !snap.synapse.is_empty() {
                 ui.horizontal(|ui| {
                     ui.add_space(12.0);
-                    widgets::status_dot(ui, theme::WARN, t("Razer Synapse is running"));
+                    widgets::status_dot(ui, theme::warn(), t("Razer Synapse is running"));
                 });
             }
             ui.horizontal(|ui| {
                 ui.add_space(28.0);
-                ui.label(RichText::new(format!("Studio {}", env!("CARGO_PKG_VERSION"))).size(11.5).color(TEXT_FAINT));
+                ui.label(RichText::new(format!("Studio {}", env!("CARGO_PKG_VERSION"))).size(11.5).color(theme::text_faint()));
             });
         });
         ui.add_space(4.0);
         let (line, _) = ui.allocate_exact_size(vec2(width, 1.0), Sense::hover());
-        ui.painter().hline(line.x_range(), line.center().y, Stroke::new(1.0_f32, theme::BORDER));
+        ui.painter().hline(line.x_range(), line.center().y, Stroke::new(1.0_f32, theme::border()));
     }
 
     // -- the page -----------------------------------------------------------------------
@@ -647,7 +695,7 @@ impl App {
                 DaemonState::Connecting => {
                     widgets::page_header(ui, self.page.title(), "", |_| {});
                     widgets::empty_state(ui, t("Connecting to the daemon…"), "", |ui| {
-                        ui.add(egui::Spinner::new().size(18.0).color(ACCENT));
+                        ui.add(egui::Spinner::new().size(18.0).color(theme::accent()));
                     });
                     return;
                 }
@@ -677,11 +725,11 @@ impl App {
             return;
         }
         let fade = ((life - age) / 0.4).clamp(0.0, 1.0);
-        let colour = if toast.error { theme::DANGER } else { ACCENT };
+        let colour = if toast.error { theme::danger() } else { theme::accent() };
         egui::Area::new(egui::Id::new("toast")).anchor(Align2::RIGHT_BOTTOM, vec2(-24.0, -24.0)).order(egui::Order::Foreground).show(ctx, |ui| {
             let response = Frame::new()
-                .fill(SURFACE_HI.gamma_multiply(fade))
-                .stroke(Stroke::new(1.0_f32, BORDER_HI.gamma_multiply(fade)))
+                .fill(theme::surface_hi().gamma_multiply(fade))
+                .stroke(Stroke::new(1.0_f32, theme::border_hi().gamma_multiply(fade)))
                 .corner_radius(CornerRadius::same(theme::RADIUS))
                 .shadow(theme::shadow())
                 .inner_margin(Margin { left: 18, right: 16, top: 12, bottom: 12 })
@@ -691,7 +739,7 @@ impl App {
                         ui.spacing_mut().item_spacing.x = 10.0;
                         let glyph = if toast.error { icon::WARNING } else { icon::CHECK };
                         widgets::icon(ui, glyph, 14.0, colour.gamma_multiply(fade));
-                        ui.add(egui::Label::new(RichText::new(&toast.text).color(TEXT.gamma_multiply(fade))).wrap());
+                        ui.add(egui::Label::new(RichText::new(&toast.text).color(theme::text().gamma_multiply(fade))).wrap());
                     });
                 })
                 .response;
@@ -775,10 +823,10 @@ impl App {
 fn paint_nav_item(ui: &egui::Ui, rect: Rect, selected: bool, hovered: bool) {
     let painter = ui.painter();
     if selected {
-        painter.rect_filled(rect, CornerRadius::same(theme::RADIUS_SM), SURFACE_HI);
-        painter.rect_filled(Rect::from_min_size(rect.min + vec2(0.0, 8.0), vec2(3.0, rect.height() - 16.0)), CornerRadius::same(2), ACCENT);
+        painter.rect_filled(rect, CornerRadius::same(theme::RADIUS_SM), theme::surface_hi());
+        painter.rect_filled(Rect::from_min_size(rect.min + vec2(0.0, 8.0), vec2(3.0, rect.height() - 16.0)), CornerRadius::same(2), theme::accent());
     } else if hovered {
-        painter.rect_filled(rect, CornerRadius::same(theme::RADIUS_SM), SURFACE);
+        painter.rect_filled(rect, CornerRadius::same(theme::RADIUS_SM), theme::surface());
     }
 }
 
@@ -797,19 +845,19 @@ fn nav_updates(ui: &mut egui::Ui, selected: bool, status: &Status) -> bool {
     match &status.phase {
         Phase::Downloading(progress) => {
             let fraction = if progress.total > 0 { (progress.done as f32 / progress.total as f32).clamp(0.0, 1.0) } else { 0.0 };
-            painter.text(right, Align2::RIGHT_CENTER, format!("{:.0}%", fraction * 100.0), theme::bold(11.5), ACCENT);
+            painter.text(right, Align2::RIGHT_CENTER, format!("{:.0}%", fraction * 100.0), theme::bold(11.5), theme::accent());
             let track = Rect::from_min_max(pos2(rect.left() + 12.0, rect.bottom() - 4.0), pos2(rect.right() - 12.0, rect.bottom() - 2.0));
-            painter.rect_filled(track, CornerRadius::same(1), theme::BORDER);
-            painter.rect_filled(Rect::from_min_size(track.min, vec2(track.width() * fraction, track.height())), CornerRadius::same(1), ACCENT);
+            painter.rect_filled(track, CornerRadius::same(1), theme::border());
+            painter.rect_filled(Rect::from_min_size(track.min, vec2(track.width() * fraction, track.height())), CornerRadius::same(1), theme::accent());
         }
         Phase::Ready => {
-            painter.text(right, Align2::RIGHT_CENTER, icon::CHECK, theme::icon_font(12.0), ACCENT);
+            painter.text(right, Align2::RIGHT_CENTER, icon::CHECK, theme::icon_font(12.0), theme::accent());
         }
         _ => {
             if let Some(release) = status.newest().filter(|_| status.worth_a_mention()) {
-                let version = painter.layout_no_wrap(release.version.clone(), theme::bold(11.5), ACCENT);
-                painter.circle_filled(pos2(right.x - version.size().x - 8.0, right.y), 3.0, ACCENT);
-                painter.galley(pos2(right.x - version.size().x, right.y - version.size().y / 2.0), version, ACCENT);
+                let version = painter.layout_no_wrap(release.version.clone(), theme::bold(11.5), theme::accent());
+                painter.circle_filled(pos2(right.x - version.size().x - 8.0, right.y), 3.0, theme::accent());
+                painter.galley(pos2(right.x - version.size().x, right.y - version.size().y / 2.0), version, theme::accent());
             }
         }
     }
@@ -825,19 +873,19 @@ fn nav_row(ui: &mut egui::Ui, glyph: &str, label: &str, selected: bool) -> egui:
     let hovered = response.hovered();
     paint_nav_item(ui, rect, selected, hovered);
     let painter = ui.painter();
-    painter.text(pos2(rect.left() + 22.0, rect.center().y), Align2::CENTER_CENTER, glyph, theme::icon_font(16.0), if selected { ACCENT } else if hovered { TEXT } else { TEXT_DIM });
-    let text = widgets::galley_fit(ui, label, theme::body(14.0), TEXT, rect.width() - 52.0);
-    painter.galley_with_override_text_color(pos2(rect.left() + 44.0, rect.center().y - text.size().y / 2.0), text, if selected || hovered { TEXT } else { TEXT_DIM });
+    painter.text(pos2(rect.left() + 22.0, rect.center().y), Align2::CENTER_CENTER, glyph, theme::icon_font(16.0), if selected { theme::accent() } else if hovered { theme::text() } else { theme::text_dim() });
+    let text = widgets::galley_fit(ui, label, theme::body(14.0), theme::text(), rect.width() - 52.0);
+    painter.galley_with_override_text_color(pos2(rect.left() + 44.0, rect.center().y - text.size().y / 2.0), text, if selected || hovered { theme::text() } else { theme::text_dim() });
     response.on_hover_cursor(egui::CursorIcon::PointingHand)
 }
 
 /// A small heading in the navigation column, with a count on the right.
 fn nav_section(ui: &mut egui::Ui, title: &str, count: &str) {
     let (rect, _) = ui.allocate_exact_size(vec2(ui.available_width(), 24.0), Sense::hover());
-    let text = widgets::galley(ui, &title.to_uppercase(), theme::bold(10.5), TEXT_FAINT, 1.4);
-    ui.painter().galley(pos2(rect.left() + 12.0, rect.center().y - text.size().y / 2.0), text, TEXT_FAINT);
+    let text = widgets::galley(ui, &title.to_uppercase(), theme::bold(10.5), theme::text_faint(), 1.4);
+    ui.painter().galley(pos2(rect.left() + 12.0, rect.center().y - text.size().y / 2.0), text, theme::text_faint());
     if !count.is_empty() {
-        ui.painter().text(pos2(rect.right() - 10.0, rect.center().y), Align2::RIGHT_CENTER, count, theme::bold(10.5), TEXT_FAINT);
+        ui.painter().text(pos2(rect.right() - 10.0, rect.center().y), Align2::RIGHT_CENTER, count, theme::bold(10.5), theme::text_faint());
     }
 }
 
@@ -911,13 +959,13 @@ pub fn draw_picture(app: &mut App, ui: &egui::Ui, device: &Device, rect: Rect) {
             let size = fit(texture.size_vec2(), rect.size());
             painter.image(texture.id(), Rect::from_center_size(rect.center(), size), Rect::from_min_max(pos2(0.0, 0.0), pos2(1.0, 1.0)), Color32::WHITE);
         }
-        None => super::widgets::device_glyph(&painter, rect.shrink(rect.width().min(rect.height()) * 0.15), &device.kind, TEXT_FAINT),
+        None => super::widgets::device_glyph(&painter, rect.shrink(rect.width().min(rect.height()) * 0.15), &device.kind, theme::text_faint()),
     }
 }
 
 /// A frame in the colour of the canvas: where a device is drawn.
 pub fn stage_frame() -> Frame {
-    Frame::new().fill(theme::WELL).stroke(Stroke::new(1.0_f32, theme::BORDER)).corner_radius(CornerRadius::same(theme::RADIUS_SM))
+    Frame::new().fill(theme::well()).stroke(Stroke::new(1.0_f32, theme::border())).corner_radius(CornerRadius::same(theme::RADIUS_SM))
 }
 
 #[allow(dead_code)]

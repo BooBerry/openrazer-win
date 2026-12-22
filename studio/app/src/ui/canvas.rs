@@ -8,7 +8,7 @@ use crate::art::{Art, Geom, Shape};
 use crate::layout::Variant;
 use crate::worker::Device;
 use egui::{pos2, vec2, Color32, CornerRadius, Pos2, Rect, Sense, Stroke, StrokeKind, TextureHandle, TextureOptions, Vec2};
-use openrazer_studio_core::theme::{self, ACCENT, TEXT, TEXT_FAINT};
+use openrazer_studio_core::theme::{self};
 use serde_json::Value;
 use std::collections::HashMap;
 use std::sync::{Arc, Mutex};
@@ -191,21 +191,21 @@ pub fn show(app: &mut App, ui: &mut egui::Ui, serial: &str, art: &Art, colours: 
         if let Geom::Dot(..) = shape.geom {
             let colour = colours.get(index).copied().unwrap_or(Color32::BLACK);
             if colour.r().max(colour.g()).max(colour.b()) < 24 {
-                painter.circle_stroke(bounds.center(), bounds.width() / 2.0, Stroke::new(1.0_f32, TEXT_FAINT.gamma_multiply(0.8)));
+                painter.circle_stroke(bounds.center(), bounds.width() / 2.0, Stroke::new(1.0_f32, theme::text_faint().gamma_multiply(0.8)));
             }
         }
         if selected {
-            painter.rect_filled(bounds, radius, ACCENT.gamma_multiply(0.08));
-            painter.rect_stroke(bounds, radius, Stroke::new(1.3_f32, ACCENT.gamma_multiply(0.85)), StrokeKind::Inside);
+            painter.rect_filled(bounds, radius, theme::accent().gamma_multiply(0.08));
+            painter.rect_stroke(bounds, radius, Stroke::new(1.3_f32, theme::accent().gamma_multiply(0.85)), StrokeKind::Inside);
         }
         if hovered {
-            painter.rect_stroke(bounds.expand(1.0), radius, Stroke::new(1.2_f32, TEXT), StrokeKind::Outside);
+            painter.rect_stroke(bounds.expand(1.0), radius, Stroke::new(1.2_f32, theme::text()), StrokeKind::Outside);
         }
         if view.labels && !shape.label.is_empty() && bounds.height() > 16.0 {
             let colour = colours.get(index).copied().unwrap_or(Color32::BLACK);
             let lit = colour.r().max(colour.g()).max(colour.b()) > 150;
             let size = (bounds.height() * 0.3).clamp(8.0, 12.0);
-            painter.text(bounds.center(), egui::Align2::CENTER_CENTER, &shape.label, egui::FontId::proportional(size), if lit { Color32::from_black_alpha(200) } else { TEXT_FAINT });
+            painter.text(bounds.center(), egui::Align2::CENTER_CENTER, &shape.label, egui::FontId::proportional(size), if lit { Color32::from_black_alpha(200) } else { theme::text_faint() });
         }
     }
 
@@ -228,8 +228,8 @@ pub fn show(app: &mut App, ui: &mut egui::Ui, serial: &str, art: &Art, colours: 
         let now = ui.input(|i| i.pointer.latest_pos().or(i.pointer.interact_pos()));
         if let (Some(origin), Some(now)) = (ui.input(|i| i.pointer.press_origin()), now) {
             let sweep = Rect::from_two_pos(origin, now);
-            painter.rect_filled(sweep, CornerRadius::same(2), ACCENT.gamma_multiply(0.08));
-            painter.rect_stroke(sweep, CornerRadius::same(2), Stroke::new(1.0_f32, ACCENT), StrokeKind::Inside);
+            painter.rect_filled(sweep, CornerRadius::same(2), theme::accent().gamma_multiply(0.08));
+            painter.rect_stroke(sweep, CornerRadius::same(2), Stroke::new(1.0_f32, theme::accent()), StrokeKind::Inside);
             let modifiers = picked.modifiers;
             ui.data_mut(|d| d.insert_temp(sweep_id, (sweep, modifiers)));
         }
@@ -259,7 +259,7 @@ pub fn show(app: &mut App, ui: &mut egui::Ui, serial: &str, art: &Art, colours: 
         picked.secondary = true;
     }
     if !art.photo {
-        painter.text(rect.right_bottom() - vec2(6.0, 4.0), egui::Align2::RIGHT_BOTTOM, openrazer_studio_core::t("Drawn: no product photo"), egui::FontId::proportional(10.5), TEXT_FAINT);
+        painter.text(rect.right_bottom() - vec2(6.0, 4.0), egui::Align2::RIGHT_BOTTOM, openrazer_studio_core::t("Drawn: no product photo"), egui::FontId::proportional(10.5), theme::text_faint());
     }
     picked
 }
@@ -290,13 +290,13 @@ pub fn shape_label(label: &str) -> String {
 pub fn waiting(ui: &mut egui::Ui, size: Vec2) {
     let (rect, _) = ui.allocate_exact_size(size, Sense::hover());
     let painter = ui.painter_at(rect);
-    painter.rect_stroke(rect.shrink(8.0), CornerRadius::same(theme::RADIUS), Stroke::new(1.0_f32, theme::BORDER), StrokeKind::Inside);
+    painter.rect_stroke(rect.shrink(8.0), CornerRadius::same(theme::RADIUS), Stroke::new(1.0_f32, theme::border()), StrokeKind::Inside);
     let t = ui.input(|i| i.time) as f32;
     for i in 0..3 {
         let phase = (t * 3.0 - i as f32 * 0.6).sin() * 0.5 + 0.5;
-        painter.circle_filled(rect.center() + vec2((i as f32 - 1.0) * 16.0, 0.0), 4.0, ACCENT.gamma_multiply(0.3 + 0.7 * phase));
+        painter.circle_filled(rect.center() + vec2((i as f32 - 1.0) * 16.0, 0.0), 4.0, theme::accent().gamma_multiply(0.3 + 0.7 * phase));
     }
-    painter.text(rect.center() + vec2(0.0, 22.0), egui::Align2::CENTER_TOP, openrazer_studio_core::t("Tracing the device…"), egui::FontId::proportional(12.0), TEXT_FAINT);
+    painter.text(rect.center() + vec2(0.0, 22.0), egui::Align2::CENTER_TOP, openrazer_studio_core::t("Tracing the device…"), egui::FontId::proportional(12.0), theme::text_faint());
     ui.ctx().request_repaint();
 }
 

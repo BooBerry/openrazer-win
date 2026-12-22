@@ -8,7 +8,7 @@
 use super::app::{title, App};
 use crate::worker::{Command, Device, Snapshot, Then};
 use egui::{vec2, Align, Color32, CornerRadius, Frame, Layout, Margin, RichText, Sense, Stroke};
-use openrazer_studio_core::theme::{self, icon, ACCENT, ON_ACCENT, TEXT, TEXT_DIM, TEXT_FAINT};
+use openrazer_studio_core::theme::{self, icon};
 use openrazer_studio_core::widgets::{self, Button, IconButton};
 use openrazer_studio_core::{t, tf};
 use serde_json::{json, Value};
@@ -66,7 +66,7 @@ pub fn panel(app: &mut App, ui: &mut egui::Ui, device: &Device, snap: &Snapshot)
         ui,
         &heading,
         |ui| {
-            widgets::badge(ui, t("Saved in the mouse"), ACCENT).on_hover_text(t("These work on any computer, with nothing running."));
+            widgets::badge(ui, t("Saved in the mouse"), theme::accent()).on_hover_text(t("These work on any computer, with nothing running."));
         },
         |g| {
             let ui = &mut *g.ui;
@@ -166,7 +166,7 @@ fn button_list(app: &mut App, ui: &mut egui::Ui, serial: &str, profile: i64, lay
             let known = !action.starts_with("fn=");
             let editing = app.device_ui.onboard_edit.as_ref().is_some_and(|e| e.serial == serial && e.button == id);
             let row = Frame::new()
-                .fill(if editing { theme::SURFACE_ACTIVE } else { theme::SURFACE_HI })
+                .fill(if editing { theme::surface_active() } else { theme::surface_hi() })
                 .corner_radius(CornerRadius::same(theme::RADIUS_SM))
                 .inner_margin(Margin::symmetric(8, 4))
                 .show(ui, |ui| {
@@ -177,12 +177,12 @@ fn button_list(app: &mut App, ui: &mut egui::Ui, serial: &str, profile: i64, lay
                         let text = macro_label(&action, &onboard["macros"]).unwrap_or_else(|| friendly_action(&action));
                         let room = (ui.available_width() - 40.0).max(40.0);
                         let (rect, response) = ui.allocate_exact_size(vec2(room, 26.0), Sense::hover());
-                        let colour = if known { TEXT } else { TEXT_FAINT };
+                        let colour = if known { theme::text() } else { theme::text_faint() };
                         let galley = widgets::galley_fit(ui, &text, theme::body(13.0), colour, room);
                         ui.painter().galley(egui::pos2(rect.left(), rect.center().y - galley.size().y / 2.0), galley, colour);
                         response.on_hover_text(&text);
                         ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-                            widgets::icon(ui, icon::EDIT, 13.0, TEXT_DIM);
+                            widgets::icon(ui, icon::EDIT, 13.0, theme::text_dim());
                         });
                     });
                 });
@@ -198,7 +198,7 @@ fn button_list(app: &mut App, ui: &mut egui::Ui, serial: &str, profile: i64, lay
 fn editor(app: &mut App, ui: &mut egui::Ui, serial: &str, buttons: &[Value]) -> Outcome {
     let mut outcome = None;
     let Some(edit) = app.device_ui.onboard_edit.as_mut().filter(|e| e.serial == serial) else {
-        Frame::new().fill(theme::WELL).corner_radius(CornerRadius::same(theme::RADIUS)).inner_margin(Margin::same(theme::PAD)).show(ui, |ui| {
+        Frame::new().fill(theme::well()).corner_radius(CornerRadius::same(theme::RADIUS)).inner_margin(Margin::same(theme::PAD)).show(ui, |ui| {
             ui.set_width(ui.available_width());
             ui.label(widgets::dim(t("Pick a button to change what it does.")));
         });
@@ -209,10 +209,10 @@ fn editor(app: &mut App, ui: &mut egui::Ui, serial: &str, buttons: &[Value]) -> 
         .find(|b| b["id"].as_i64() == Some(edit.button))
         .map(|b| button_label(edit.button, b["name"].as_str().unwrap_or("")))
         .unwrap_or_default();
-    Frame::new().fill(theme::WELL).corner_radius(CornerRadius::same(theme::RADIUS)).inner_margin(Margin::same(theme::PAD)).show(ui, |ui| {
+    Frame::new().fill(theme::well()).corner_radius(CornerRadius::same(theme::RADIUS)).inner_margin(Margin::same(theme::PAD)).show(ui, |ui| {
         ui.set_width(ui.available_width());
         ui.spacing_mut().item_spacing.y = theme::SPACING;
-        ui.label(RichText::new(tf("{} does…", &[&label])).font(theme::bold(15.0)).color(TEXT));
+        ui.label(RichText::new(tf("{} does…", &[&label])).font(theme::bold(15.0)).color(theme::text()));
         let kinds = [
             (Kind::Mouse, t("Mouse button").to_string()),
             (Kind::Keys, t("Keys").to_string()),
@@ -255,7 +255,7 @@ fn editor(app: &mut App, ui: &mut egui::Ui, serial: &str, buttons: &[Value]) -> 
         let action = action_for(edit);
         let risky = edit.button == 1 && action.as_deref() != Some("left");
         if risky {
-            ui.checkbox(&mut edit.confirm_left, RichText::new(t("Left click will stop clicking. I have another way to click, or a backup to restore with the keyboard.")).color(theme::WARN));
+            ui.checkbox(&mut edit.confirm_left, RichText::new(t("Left click will stop clicking. I have another way to click, or a backup to restore with the keyboard.")).color(theme::warn()));
         }
         ui.horizontal(|ui| {
             let ready = action.is_some() && (!risky || edit.confirm_left);
@@ -277,9 +277,9 @@ fn choice_grid(ui: &mut egui::Ui, options: &[(String, String)], current: &mut St
         ui.spacing_mut().item_spacing = vec2(4.0, 4.0);
         for (value, label) in options {
             let selected = value == current;
-            let text = RichText::new(label).size(13.0).color(if selected { ON_ACCENT } else { TEXT_DIM });
+            let text = RichText::new(label).size(13.0).color(if selected { theme::on_accent() } else { theme::text_dim() });
             let button = egui::Button::new(text)
-                .fill(if selected { ACCENT } else { theme::SURFACE_HI })
+                .fill(if selected { theme::accent() } else { theme::surface_hi() })
                 .stroke(Stroke::NONE)
                 .corner_radius(CornerRadius::same(theme::RADIUS_SM))
                 .min_size(vec2(0.0, theme::CONTROL_H_SM));
@@ -321,7 +321,7 @@ fn keys_editor(ui: &mut egui::Ui, edit: &mut ButtonEdit) {
     }
     ui.horizontal(|ui| {
         if edit.recording {
-            ui.label(RichText::new(t("Press the keys now…")).font(theme::bold(14.0)).color(ACCENT));
+            ui.label(RichText::new(t("Press the keys now…")).font(theme::bold(14.0)).color(theme::accent()));
             if ui.add(Button::secondary(t("Stop")).small()).clicked() {
                 edit.recording = false;
             }
@@ -335,7 +335,7 @@ fn keys_editor(ui: &mut egui::Ui, edit: &mut ButtonEdit) {
         }
     });
     if let Some(note) = &edit.note {
-        ui.label(RichText::new(note).size(12.0).color(theme::WARN));
+        ui.label(RichText::new(note).size(12.0).color(theme::warn()));
     }
     ui.label(widgets::faint(t("One key plus any of Ctrl, Shift and Alt. Windows keeps the Win key to itself, so type win+… for those, or rctrl for a right-hand Ctrl.")));
 }
@@ -344,8 +344,8 @@ fn keys_editor(ui: &mut egui::Ui, edit: &mut ButtonEdit) {
 fn profile_picker(ui: &mut egui::Ui, options: &[(i64, String)], current: &mut i64) -> bool {
     let mut changed = false;
     Frame::new()
-        .fill(theme::WELL)
-        .stroke(Stroke::new(1.0_f32, theme::BORDER))
+        .fill(theme::well())
+        .stroke(Stroke::new(1.0_f32, theme::border()))
         .corner_radius(CornerRadius::same(theme::RADIUS))
         .inner_margin(Margin::same(3))
         .show(ui, |ui| {
@@ -356,16 +356,16 @@ fn profile_picker(ui: &mut egui::Ui, options: &[(i64, String)], current: &mut i6
                     let colour = profile_colour(*value);
                     // Room on the left for the dot, drawn over the button below.
                     let text = if colour.is_some() { format!("      {label}") } else { label.clone() };
-                    let text = RichText::new(text).size(13.5).color(if selected { ON_ACCENT } else { TEXT_DIM });
+                    let text = RichText::new(text).size(13.5).color(if selected { theme::on_accent() } else { theme::text_dim() });
                     let button = egui::Button::new(if selected { text.font(theme::bold(13.5)) } else { text })
-                        .fill(if selected { ACCENT } else { Color32::TRANSPARENT })
+                        .fill(if selected { theme::accent() } else { Color32::TRANSPARENT })
                         .stroke(Stroke::NONE)
                         .corner_radius(CornerRadius::same(theme::RADIUS_SM))
                         .min_size(vec2(44.0, theme::CONTROL_H_SM));
                     let response = ui.add(button);
                     if let Some(colour) = colour {
                         let centre = egui::pos2(response.rect.left() + 15.0, response.rect.center().y);
-                        ui.painter().circle(centre, 5.5, colour, Stroke::new(1.5_f32, ON_ACCENT));
+                        ui.painter().circle(centre, 5.5, colour, Stroke::new(1.5_f32, theme::on_accent()));
                     }
                     if response.on_hover_text(t("Switch the mouse to this profile; the light under it turns this colour")).clicked() && !selected {
                         *current = *value;

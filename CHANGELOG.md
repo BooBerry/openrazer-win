@@ -8,6 +8,16 @@ uses [semantic versioning](https://semver.org/).
 
 ### Added
 
+- **A light theme, and Auto.** Settings › General › Theme chooses Dark (as
+  before), Light, or Auto, which follows the colour mode Windows has for apps
+  and switches with it within a few seconds, whether by hand, on Windows's
+  schedule or through an app such as Auto Dark Mode. The window's title bar
+  follows the theme. In the light theme the green is a darker shade, so that
+  text and links in it stay readable on white.
+- **Mica.** On Windows 11 22H2 and later, a switch under Theme puts Windows's
+  tinted Mica backdrop behind the page and the sidebar, in either theme;
+  panels stay solid so what is on them reads as before. It takes effect when
+  Studio next starts, and is not offered on older Windows.
 - **Studio's window opens where you left it.** Its size, its place (on
   whichever monitor it was on) and whether it was maximized are remembered and
   put back the next time Studio starts. If that monitor has been unplugged

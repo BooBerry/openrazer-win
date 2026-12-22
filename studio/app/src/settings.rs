@@ -38,10 +38,27 @@ pub struct WindowPlace {
     pub maximized: bool,
 }
 
+/// The interface's theme, as chosen in Settings.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Theme {
+    /// The charcoal Studio has always had.
+    #[default]
+    Dark,
+    Light,
+    /// Whichever Windows has for apps, switching when it does: by hand, on
+    /// Windows's own schedule, or through an app such as Auto Dark Mode.
+    Auto,
+}
+
 #[derive(Clone, Debug, Serialize, Deserialize)]
 #[serde(default)]
 pub struct Settings {
     pub language: Lang,
+    /// Dark, light, or as Windows's own apps are.
+    pub theme: Theme,
+    /// Windows 11's Mica behind the page, in either theme.
+    pub mica: bool,
     /// How pages are drawn: a list or cards. Both are offered while people
     /// vote on which to keep.
     pub look: Look,
@@ -115,6 +132,8 @@ impl Default for Settings {
     fn default() -> Self {
         Settings {
             language: Lang::System,
+            theme: Theme::default(),
+            mica: false,
             look: Look::default(),
             close_to_tray: true,
             check_updates: true,

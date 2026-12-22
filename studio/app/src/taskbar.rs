@@ -1,5 +1,6 @@
 //! How the taskbar looks, for the tray's battery icons to fit it: light or
 //! dark, its accent colour when it takes one, and the size of its icons.
+//! Also the theme Windows has for apps, which Studio follows on Auto.
 //!
 //! Windows says nothing about the pixels behind an icon: with Mica the
 //! wallpaper shows faintly through the taskbar. So the icons take the theme's
@@ -13,6 +14,8 @@ use std::time::{Duration, Instant};
 pub struct Look {
     /// The taskbar's own theme, which can differ from the one apps take.
     pub dark: bool,
+    /// The theme Windows has for apps: what Studio follows on Auto.
+    pub apps_dark: bool,
     /// The accent colour, when the taskbar is painted with it (dark only).
     pub accent: Option<[u8; 3]>,
     /// Pixels a side of a tray icon at the display scaling now: 16 at 100%,
@@ -22,7 +25,7 @@ pub struct Look {
 
 impl Default for Look {
     fn default() -> Look {
-        Look { dark: true, accent: None, size: 32 }
+        Look { dark: true, apps_dark: true, accent: None, size: 32 }
     }
 }
 
@@ -50,6 +53,7 @@ fn read() -> Look {
     let value = |name: &str| personalize.as_ref().and_then(|key| key.get_value::<u32, _>(name).ok());
     // Not there on Windows before 1903, whose taskbar is always dark.
     let dark = value("SystemUsesLightTheme") != Some(1);
+    let apps_dark = value("AppsUseLightTheme") != Some(1);
     // "Show accent colour on Start and taskbar", offered in dark mode only.
     let accent = (dark && value("ColorPrevalence") == Some(1)).then(|| {
         let c = crate::accent::colour();
@@ -57,7 +61,7 @@ fn read() -> Look {
     });
     // The small-icon size is the tray's, at the scaling Studio is aware of.
     let size = unsafe { windows_sys::Win32::UI::WindowsAndMessaging::GetSystemMetrics(windows_sys::Win32::UI::WindowsAndMessaging::SM_CXSMICON) };
-    Look { dark, accent, size: if size > 0 { (size as u32).clamp(16, 64) } else { 32 } }
+    Look { dark, apps_dark, accent, size: if size > 0 { (size as u32).clamp(16, 64) } else { 32 } }
 }
 
 #[cfg(not(windows))]

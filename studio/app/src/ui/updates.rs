@@ -7,7 +7,7 @@ use egui::text::{LayoutJob, TextFormat};
 use egui::{pos2, vec2, Align, Color32, CornerRadius, Frame, Layout, Margin, RichText, Sense, Stroke};
 use openrazer_studio_core::i18n::{self, Lang};
 use openrazer_studio_core::install::{self, REPOSITORY};
-use openrazer_studio_core::theme::{self, icon, ACCENT, BORDER, SURFACE, SURFACE_HI, TEXT, TEXT_DIM, TEXT_FAINT, WELL};
+use openrazer_studio_core::theme::{self, icon};
 use openrazer_studio_core::widgets::{self, Button, IconButton};
 use openrazer_studio_core::{t, tf};
 use std::collections::HashMap;
@@ -68,12 +68,12 @@ pub fn page(app: &mut App, ui: &mut egui::Ui) {
             app.updates.check();
         }
         if status.phase == Phase::Checking {
-            ui.add(egui::Spinner::new().size(16.0).color(TEXT_FAINT));
+            ui.add(egui::Spinner::new().size(16.0).color(theme::text_faint()));
         }
     });
     scroll(ui, "updates", |ui| {
         if let Some(error) = &status.error {
-            widgets::banner(ui, theme::WARN, icon::WARNING, t("That did not work"), error, |ui| {
+            widgets::banner(ui, theme::warn(), icon::WARNING, t("That did not work"), error, |ui| {
                 if let Some(release) = status.newest() {
                     widgets::link_button(ui, t("Open the release page"), &release.page);
                 }
@@ -95,15 +95,15 @@ pub fn page(app: &mut App, ui: &mut egui::Ui) {
 /// across the whole card, for the progress of a download.
 #[allow(clippy::too_many_arguments)]
 fn card(ui: &mut egui::Ui, glyph: &str, colour: Color32, title: &str, text: &str, actions_width: f32, actions: impl FnOnce(&mut egui::Ui), below: impl FnOnce(&mut egui::Ui)) {
-    let edge = if colour == TEXT_FAINT { BORDER } else { colour.gamma_multiply(0.4) };
-    Frame::new().fill(SURFACE).stroke(Stroke::new(1.0_f32, edge)).corner_radius(CornerRadius::same(theme::RADIUS)).inner_margin(Margin::same(18)).show(ui, |ui| {
+    let edge = if colour == theme::text_faint() { theme::border() } else { colour.gamma_multiply(0.4) };
+    Frame::new().fill(theme::surface()).stroke(Stroke::new(1.0_f32, edge)).corner_radius(CornerRadius::same(theme::RADIUS)).inner_margin(Margin::same(18)).show(ui, |ui| {
         ui.set_width(ui.available_width());
         ui.spacing_mut().item_spacing.y = 12.0;
         ui.horizontal(|ui| {
             ui.spacing_mut().item_spacing.x = 16.0;
             let (tile, _) = ui.allocate_exact_size(vec2(52.0, 52.0), Sense::hover());
-            ui.painter().rect_filled(tile, CornerRadius::same(theme::RADIUS), WELL);
-            if colour != TEXT_FAINT {
+            ui.painter().rect_filled(tile, CornerRadius::same(theme::RADIUS), theme::well());
+            if colour != theme::text_faint() {
                 theme::glow(ui.painter(), tile.center(), vec2(30.0, 30.0), colour.gamma_multiply(0.22));
             }
             ui.painter().text(tile.center(), egui::Align2::CENTER_CENTER, glyph, theme::icon_font(21.0), colour);
@@ -111,9 +111,9 @@ fn card(ui: &mut egui::Ui, glyph: &str, colour: Color32, title: &str, text: &str
             ui.allocate_ui_with_layout(vec2(width, 52.0), Layout::top_down(Align::Min), |ui| {
                 ui.set_width(width);
                 ui.spacing_mut().item_spacing.y = 3.0;
-                ui.add(egui::Label::new(RichText::new(title).font(theme::bold(18.0)).color(TEXT)).wrap());
+                ui.add(egui::Label::new(RichText::new(title).font(theme::bold(18.0)).color(theme::text())).wrap());
                 if !text.is_empty() {
-                    ui.add(egui::Label::new(RichText::new(text).size(13.0).color(TEXT_DIM)).wrap());
+                    ui.add(egui::Label::new(RichText::new(text).size(13.0).color(theme::text_dim())).wrap());
                 }
             });
             ui.allocate_ui_with_layout(vec2(ui.available_width(), 52.0), Layout::right_to_left(Align::Center), |ui| {
@@ -128,7 +128,7 @@ fn card(ui: &mut egui::Ui, glyph: &str, colour: Color32, title: &str, text: &str
 fn hero(app: &mut App, ui: &mut egui::Ui, status: &Status) {
     let Some(release) = status.newest() else {
         let line = tf("Version {} · checked {}", &[&CURRENT, &ago(status.checked)]);
-        return card(ui, icon::CHECK, TEXT_FAINT, t("You have the latest version"), &line, 0.0, |_| {}, |_| {});
+        return card(ui, icon::CHECK, theme::text_faint(), t("You have the latest version"), &line, 0.0, |_| {}, |_| {});
     };
     let facts = {
         let mut facts = vec![tf("You have {}", &[&CURRENT]), date(&release.published)];
@@ -138,17 +138,17 @@ fn hero(app: &mut App, ui: &mut egui::Ui, status: &Status) {
     let Some(dir) = status.install_dir.clone() else {
         // Nothing here to replace: a copy run from a build folder.
         let text = format!("{facts}\n{}", t("This copy of Studio is not the installed one, so it cannot replace itself."));
-        return card(ui, icon::DOWNLOAD, ACCENT, &tf("Version {} is out", &[&release.version]), &text, 220.0, |ui| {
+        return card(ui, icon::DOWNLOAD, theme::accent(), &tf("Version {} is out", &[&release.version]), &text, 220.0, |ui| {
             widgets::link_button(ui, t("Open the release page"), &release.page);
         }, |_| {});
     };
     match &status.phase {
-        Phase::Installing => card(ui, icon::DOWNLOAD, ACCENT, &tf("Installing {}", &[&release.version]), t("The installer is starting and will close Studio. It comes back by itself."), 60.0, |ui| {
-            ui.add(egui::Spinner::new().size(20.0).color(ACCENT));
+        Phase::Installing => card(ui, icon::DOWNLOAD, theme::accent(), &tf("Installing {}", &[&release.version]), t("The installer is starting and will close Studio. It comes back by itself."), 60.0, |ui| {
+            ui.add(egui::Spinner::new().size(20.0).color(theme::accent()));
         }, |_| {}),
         Phase::Downloading(progress) => {
             let mut cancelled = false;
-            card(ui, icon::DOWNLOAD, ACCENT, &tf("Downloading {}", &[&release.version]), t("You can carry on using Studio. Nothing is installed until you say so."), 130.0, |ui| {
+            card(ui, icon::DOWNLOAD, theme::accent(), &tf("Downloading {}", &[&release.version]), t("You can carry on using Studio. Nothing is installed until you say so."), 130.0, |ui| {
                 cancelled = ui.add(Button::secondary(t("Cancel")).min_width(100.0)).clicked();
             }, |ui| download_bar(ui, progress));
             if cancelled {
@@ -157,7 +157,7 @@ fn hero(app: &mut App, ui: &mut egui::Ui, status: &Status) {
         }
         Phase::Ready => {
             let mut install = false;
-            card(ui, icon::CHECK, ACCENT, &tf("Version {} is ready to install", &[&release.version]), t("Studio closes for a few seconds and opens again by itself. Settings, profiles and macros stay where they are."), 190.0, |ui| {
+            card(ui, icon::CHECK, theme::accent(), &tf("Version {} is ready to install", &[&release.version]), t("Studio closes for a few seconds and opens again by itself. Settings, profiles and macros stay where they are."), 190.0, |ui| {
                 install = ui.add(Button::primary(t("Install now")).icon(icon::DOWNLOAD).min_width(150.0)).clicked();
             }, |_| {});
             if install {
@@ -168,7 +168,7 @@ fn hero(app: &mut App, ui: &mut egui::Ui, status: &Status) {
             let skipped = status.skipped == release.version;
             let (mut download, mut skip) = (false, false);
             let text = if skipped { format!("{facts}\n{}", t("You chose to skip this version, so it is not mentioned elsewhere.")) } else { facts };
-            card(ui, icon::SYNC, ACCENT, &tf("Version {} is out", &[&release.version]), &text, 330.0, |ui| {
+            card(ui, icon::SYNC, theme::accent(), &tf("Version {} is out", &[&release.version]), &text, 330.0, |ui| {
                 download = ui.add(Button::primary(t("Download")).icon(icon::DOWNLOAD).min_width(130.0)).clicked();
                 skip = !skipped && ui.add(Button::secondary(t("Skip this version"))).clicked();
             }, |_| {});
@@ -184,14 +184,14 @@ fn hero(app: &mut App, ui: &mut egui::Ui, status: &Status) {
 
 fn download_bar(ui: &mut egui::Ui, progress: &Progress) {
     let fraction = if progress.total > 0 { progress.done as f32 / progress.total as f32 } else { 0.0 };
-    ui.add(egui::ProgressBar::new(fraction).desired_height(8.0).fill(ACCENT));
+    ui.add(egui::ProgressBar::new(fraction).desired_height(8.0).fill(theme::accent()));
     ui.spacing_mut().interact_size.y = 14.0;
     ui.horizontal(|ui| {
-        ui.label(RichText::new(tf("{} of {} MB", &[&megabytes(progress.done), &megabytes(progress.total)])).size(12.5).color(TEXT_DIM));
+        ui.label(RichText::new(tf("{} of {} MB", &[&megabytes(progress.done), &megabytes(progress.total)])).size(12.5).color(theme::text_dim()));
         if progress.per_second > 1.0 {
             ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
                 let left = progress.total.saturating_sub(progress.done) as f64 / progress.per_second;
-                ui.label(RichText::new(format!("{} · {}", tf("{} MB/s", &[&megabytes(progress.per_second as u64)]), time_left(left as u64))).size(12.5).color(TEXT_DIM));
+                ui.label(RichText::new(format!("{} · {}", tf("{} MB/s", &[&megabytes(progress.per_second as u64)]), time_left(left as u64))).size(12.5).color(theme::text_dim()));
             });
         }
     });
@@ -215,9 +215,9 @@ fn what_is_new(app: &mut App, ui: &mut egui::Ui, status: &Status) {
             }
             widgets::chip(ui, &date(&release.published));
             if is_new {
-                widgets::badge(ui, t("New"), ACCENT);
+                widgets::badge(ui, t("New"), theme::accent());
             } else {
-                widgets::badge(ui, t("Installed"), TEXT_DIM);
+                widgets::badge(ui, t("Installed"), theme::text_dim());
             }
         }, |ui| {
             if blocks.is_empty() {
@@ -233,15 +233,15 @@ fn heading_colour(heading: &str) -> Color32 {
     let heading = heading.to_lowercase();
     let starts = |words: &[&str]| words.iter().any(|w| heading.starts_with(w));
     if starts(&["add", "new", "добав", "нов"]) {
-        ACCENT
+        theme::accent()
     } else if starts(&["fix", "исправ"]) {
-        theme::WARN
+        theme::warn()
     } else if starts(&["remov", "deprecat", "удал", "убран"]) {
-        theme::DANGER
+        theme::danger()
     } else if starts(&["chang", "измен"]) {
-        theme::INFO
+        theme::info()
     } else {
-        TEXT_DIM
+        theme::text_dim()
     }
 }
 
@@ -257,9 +257,9 @@ fn draw_notes(ui: &mut egui::Ui, blocks: &[Block]) {
             }
             Block::Text(spans) => rich(ui, spans),
             Block::Code(text) => {
-                Frame::new().fill(WELL).corner_radius(CornerRadius::same(theme::RADIUS_SM)).inner_margin(Margin::symmetric(10, 8)).show(ui, |ui| {
+                Frame::new().fill(theme::well()).corner_radius(CornerRadius::same(theme::RADIUS_SM)).inner_margin(Margin::symmetric(10, 8)).show(ui, |ui| {
                     ui.set_width(ui.available_width());
-                    ui.label(RichText::new(text).font(egui::FontId::monospace(12.5)).color(TEXT_DIM));
+                    ui.label(RichText::new(text).font(egui::FontId::monospace(12.5)).color(theme::text_dim()));
                 });
             }
             Block::Item { level, spans } => {
@@ -269,9 +269,9 @@ fn draw_notes(ui: &mut egui::Ui, blocks: &[Block]) {
                     let (mark, _) = ui.allocate_exact_size(vec2(16.0, 19.0), Sense::hover());
                     let dot = pos2(mark.left() + 3.0, mark.center().y);
                     if *level == 0 {
-                        ui.painter().circle_filled(dot, 2.2, TEXT_FAINT);
+                        ui.painter().circle_filled(dot, 2.2, theme::text_faint());
                     } else {
-                        ui.painter().circle_stroke(dot, 2.0, Stroke::new(1.0_f32, TEXT_FAINT));
+                        ui.painter().circle_stroke(dot, 2.0, Stroke::new(1.0_f32, theme::text_faint()));
                     }
                     ui.vertical(|ui| rich(ui, spans));
                 });
@@ -288,19 +288,19 @@ fn rich(ui: &mut egui::Ui, spans: &[Span]) {
     let mut at = 0;
     for span in spans {
         let colour = if span.link.is_some() {
-            ACCENT
+            theme::accent()
         } else if span.bold {
-            TEXT
+            theme::text()
         } else {
-            TEXT_DIM
+            theme::text_dim()
         };
         let format = TextFormat {
             font_id: if span.code { egui::FontId::monospace(12.0) } else if span.bold { theme::bold(13.5) } else { theme::body(13.5) },
             line_height: Some(19.0),
             color: colour,
-            background: if span.code { SURFACE_HI } else { Color32::TRANSPARENT },
+            background: if span.code { theme::surface_hi() } else { Color32::TRANSPARENT },
             italics: span.italic,
-            underline: if span.link.is_some() { Stroke::new(1.0_f32, ACCENT.gamma_multiply(0.5)) } else { Stroke::NONE },
+            underline: if span.link.is_some() { Stroke::new(1.0_f32, theme::accent().gamma_multiply(0.5)) } else { Stroke::NONE },
             ..Default::default()
         };
         job.append(&span.text, 0.0, format);
@@ -313,7 +313,7 @@ fn rich(ui: &mut egui::Ui, spans: &[Span]) {
     let galley = ui.fonts(|f| f.layout_job(job));
     let (rect, response) = ui.allocate_exact_size(galley.size(), if links.is_empty() { Sense::hover() } else { Sense::click() });
     if ui.is_rect_visible(rect) {
-        ui.painter().galley(rect.min, galley.clone(), TEXT);
+        ui.painter().galley(rect.min, galley.clone(), theme::text());
     }
     if let Some(pointer) = response.hover_pos() {
         let index = galley.cursor_from_pos(pointer - rect.min).ccursor.index;

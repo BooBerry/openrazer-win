@@ -20,7 +20,7 @@ use crate::shell;
 use crate::worker::Snapshot;
 use egui::{vec2, Align, CornerRadius, Frame, Layout, Margin, Rect, RichText, Sense, Stroke};
 use openrazer_studio_core::rpc::Client;
-use openrazer_studio_core::theme::{self, ACCENT, BORDER, SURFACE, TEXT, TEXT_DIM};
+use openrazer_studio_core::theme::{self};
 use openrazer_studio_core::{t, tf, widgets};
 use serde_json::{json, Value};
 use std::sync::{Condvar, Mutex, MutexGuard, OnceLock};
@@ -237,14 +237,14 @@ fn face(hint: &Hint, snap: &Snapshot) -> Face {
 const SIZE: egui::Vec2 = egui::Vec2::new(260.0, 84.0);
 
 fn frame() -> Frame {
-    Frame::new().fill(SURFACE).stroke(Stroke::new(1.0_f32, BORDER)).inner_margin(Margin::symmetric(18, 12))
+    Frame::new().fill(theme::surface()).stroke(Stroke::new(1.0_f32, theme::border())).inner_margin(Margin::symmetric(18, 12))
 }
 
 /// The inside of a hint: the device's name, then the DPI with a bar, or the profile.
 fn body(ui: &mut egui::Ui, hint: &Hint, face: &Face) {
     ui.spacing_mut().item_spacing.y = 4.0;
     let width = ui.available_width();
-    ui.label(widgets::galley_fit(ui, &face.name, theme::bold(12.0), TEXT_DIM, width));
+    ui.label(widgets::galley_fit(ui, &face.name, theme::bold(12.0), theme::text_dim(), width));
     match hint.kind {
         Kind::Dpi(x, y) => {
             // A row of its own height: with_layout would take all that is left
@@ -252,16 +252,16 @@ fn body(ui: &mut egui::Ui, hint: &Hint, face: &Face) {
             ui.allocate_ui_with_layout(vec2(width, 28.0), Layout::left_to_right(Align::Max), |ui| {
                 ui.spacing_mut().item_spacing.x = 6.0;
                 let figure = if x == y { x.to_string() } else { format!("{x} × {y}") };
-                ui.label(RichText::new(figure).font(theme::heavy(22.0)).color(TEXT));
-                ui.label(RichText::new(t("DPI")).size(12.5).color(TEXT_DIM));
+                ui.label(RichText::new(figure).font(theme::heavy(22.0)).color(theme::text()));
+                ui.label(RichText::new(t("DPI")).size(12.5).color(theme::text_dim()));
             });
             let (rect, _) = ui.allocate_exact_size(vec2(width, 4.0), Sense::hover());
-            ui.painter().rect_filled(rect, CornerRadius::same(2), BORDER);
+            ui.painter().rect_filled(rect, CornerRadius::same(2), theme::border());
             let fill = Rect::from_min_size(rect.min, vec2(rect.width() * fraction(x.max(y), face.max_dpi), rect.height()));
-            ui.painter().rect_filled(fill, CornerRadius::same(2), ACCENT);
+            ui.painter().rect_filled(fill, CornerRadius::same(2), theme::accent());
         }
         Kind::Profile(profile) => {
-            ui.label(RichText::new(tf("Profile {}", &[&profile])).font(theme::heavy(22.0)).color(TEXT));
+            ui.label(RichText::new(tf("Profile {}", &[&profile])).font(theme::heavy(22.0)).color(theme::text()));
         }
     }
 }

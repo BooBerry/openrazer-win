@@ -9,7 +9,7 @@ use super::app::{scroll, short_name, App};
 use crate::settings::LibraryMacro;
 use crate::worker::{Command, Device, Snapshot};
 use egui::{vec2, Align, CornerRadius, Frame, Layout, Margin, RichText, Sense, Stroke};
-use openrazer_studio_core::theme::{self, icon, ACCENT, TEXT, TEXT_DIM, TEXT_FAINT};
+use openrazer_studio_core::theme::{self, icon};
 use openrazer_studio_core::widgets::{self, Button, Group, IconButton};
 use openrazer_studio_core::{t, tf};
 use serde_json::{json, Value};
@@ -243,14 +243,14 @@ fn library(app: &mut App, ui: &mut egui::Ui) {
                         _ => icon::KEYBOARD,
                     };
                     ui.add_space(2.0);
-                    widgets::icon(ui, glyph, 14.0, if selected { ACCENT } else { TEXT_DIM });
+                    widgets::icon(ui, glyph, 14.0, if selected { theme::accent() } else { theme::text_dim() });
                     let room = ui.available_width() - 4.0;
                     let (rect, _) = ui.allocate_exact_size(vec2(room, 40.0), Sense::hover());
-                    let name = widgets::galley_fit(ui, &item.name, theme::bold(13.5), TEXT, room);
+                    let name = widgets::galley_fit(ui, &item.name, theme::bold(13.5), theme::text(), room);
                     let (text, _) = summary(Some(&item.action), "");
-                    let line = widgets::galley_fit(ui, &text, theme::body(12.0), TEXT_FAINT, room);
-                    ui.painter().galley(egui::pos2(rect.left(), rect.center().y - name.size().y + 1.0), name, TEXT);
-                    ui.painter().galley(egui::pos2(rect.left(), rect.center().y + 1.0), line, TEXT_FAINT);
+                    let line = widgets::galley_fit(ui, &text, theme::body(12.0), theme::text_faint(), room);
+                    ui.painter().galley(egui::pos2(rect.left(), rect.center().y - name.size().y + 1.0), name, theme::text());
+                    ui.painter().galley(egui::pos2(rect.left(), rect.center().y + 1.0), line, theme::text_faint());
                 });
                 if response.clicked() {
                     open = Some(index);
@@ -447,7 +447,7 @@ fn keys_editor(g: &mut Group, draft: &mut Draft) {
             // The words, then the button: a wide row lays this out from the
             // right, a narrow one from the left, and both end on the button.
             ui.with_layout(Layout::left_to_right(Align::Center), |ui| {
-                ui.label(RichText::new(t("Recording…")).color(theme::DANGER));
+                ui.label(RichText::new(t("Recording…")).color(theme::danger()));
                 if ui.add(Button::danger(t("Stop recording")).icon(icon::STOP).min_width(160.0)).clicked() {
                     draft.recording = None;
                 }
@@ -462,8 +462,8 @@ fn keys_editor(g: &mut Group, draft: &mut Draft) {
     let mut swap: Option<(usize, usize)> = None;
     g.custom(|ui| widgets::stacked(ui, t("Steps"), |ui| {
         Frame::new()
-            .fill(theme::WELL)
-            .stroke(Stroke::new(1.0_f32, if recording { theme::DANGER.gamma_multiply(0.7) } else { theme::BORDER_HI }))
+            .fill(theme::well())
+            .stroke(Stroke::new(1.0_f32, if recording { theme::danger().gamma_multiply(0.7) } else { theme::border_hi() }))
             .corner_radius(CornerRadius::same(theme::RADIUS_SM))
             .inner_margin(Margin::same(10))
             .show(ui, |ui| {
@@ -477,21 +477,21 @@ fn keys_editor(g: &mut Group, draft: &mut Draft) {
                     let count = draft.steps.len();
                     for (i, step) in draft.steps.iter_mut().enumerate() {
                         let (text, colour) = match *step {
-                            Step::Tap(vk) => (key_name(vk), TEXT),
-                            Step::Down(vk) => (format!("{} ↓", key_name(vk)), ACCENT),
-                            Step::Up(vk) => (format!("{} ↑", key_name(vk)), TEXT_DIM),
-                            Step::Wait(ms) => (format!("{ms} ms"), TEXT_FAINT),
+                            Step::Tap(vk) => (key_name(vk), theme::text()),
+                            Step::Down(vk) => (format!("{} ↓", key_name(vk)), theme::accent()),
+                            Step::Up(vk) => (format!("{} ↑", key_name(vk)), theme::text_dim()),
+                            Step::Wait(ms) => (format!("{ms} ms"), theme::text_faint()),
                         };
                         let response = Frame::new()
-                            .fill(theme::SURFACE_HI)
-                            .stroke(Stroke::new(1.0_f32, theme::BORDER_HI))
+                            .fill(theme::surface_hi())
+                            .stroke(Stroke::new(1.0_f32, theme::border_hi()))
                             .corner_radius(CornerRadius::same(4))
                             .inner_margin(Margin { left: 8, right: 2, top: 2, bottom: 2 })
                             .show(ui, |ui| {
                                 ui.horizontal(|ui| {
                                     ui.spacing_mut().item_spacing.x = 2.0;
                                     if let Step::Wait(ms) = step {
-                                        widgets::icon(ui, icon::TIMER, 11.0, TEXT_FAINT);
+                                        widgets::icon(ui, icon::TIMER, 11.0, theme::text_faint());
                                         let mut value = *ms as f64;
                                         if widgets::number_field(ui, ("wait", i), &mut value, 10.0..=30_000.0, 0, "ms", 84.0) {
                                             *ms = value.round() as u32;
@@ -611,13 +611,13 @@ pub fn device_keys(app: &mut App, ui: &mut egui::Ui, device: &Device, snap: &Sna
         &if buttons { tf("{} · side buttons", &[&super::app::title(device, snap)]) } else { tf("{} · macro keys", &[&super::app::title(device, snap)]) },
         |ui| {
             if handled {
-                widgets::badge(ui, t("Live"), ACCENT);
+                widgets::badge(ui, t("Live"), theme::accent());
             } else if buttons {
-                widgets::badge(ui, t("Off"), theme::WARN).on_hover_text(t("The daemon reassigns side buttons only while it handles keys, on Windows."));
+                widgets::badge(ui, t("Off"), theme::warn()).on_hover_text(t("The daemon reassigns side buttons only while it handles keys, on Windows."));
             } else if snap.keys["running"] == true {
-                widgets::badge(ui, t("Idle"), theme::WARN).on_hover_text(t("The daemon could not read this keyboard's key report, so its macro keys do nothing. Bindings can still be set up."));
+                widgets::badge(ui, t("Idle"), theme::warn()).on_hover_text(t("The daemon could not read this keyboard's key report, so its macro keys do nothing. Bindings can still be set up."));
             } else {
-                widgets::badge(ui, t("Off"), theme::WARN).on_hover_text(t("The daemon runs without key handling (--no-keys). Restart it normally to use macro keys."));
+                widgets::badge(ui, t("Off"), theme::warn()).on_hover_text(t("The daemon runs without key handling (--no-keys). Restart it normally to use macro keys."));
             }
         },
         |g| {
@@ -636,9 +636,9 @@ pub fn device_keys(app: &mut App, ui: &mut egui::Ui, device: &Device, snap: &Sna
                         let room = (ui.available_width() - tools).max(60.0);
                         let (rect, response) = ui.allocate_exact_size(vec2(room, 32.0), Sense::hover());
                         let (line, colour) = if live {
-                            (tf("Recording… {} keys so far", &[&recording["events"].as_u64().unwrap_or(0)]), theme::DANGER)
+                            (tf("Recording… {} keys so far", &[&recording["events"].as_u64().unwrap_or(0)]), theme::danger())
                         } else {
-                            (text.clone(), if bound { TEXT } else { TEXT_DIM })
+                            (text.clone(), if bound { theme::text() } else { theme::text_dim() })
                         };
                         let galley = widgets::galley_fit(ui, &line, theme::body(13.5), colour, room);
                         ui.painter().galley(egui::pos2(rect.left(), rect.center().y - galley.size().y / 2.0), galley, colour);
@@ -670,7 +670,7 @@ pub fn device_keys(app: &mut App, ui: &mut egui::Ui, device: &Device, snap: &Sna
                             let mut chosen: Option<usize> = None;
                             let mut fixed: Option<Value> = None;
                             ui.add_enabled_ui(!live, |ui| {
-                                widgets::select(ui, ("assign", &serial, key), RichText::new(t("Put a macro on it")).color(TEXT_DIM), 190.0, |ui| {
+                                widgets::select(ui, ("assign", &serial, key), RichText::new(t("Put a macro on it")).color(theme::text_dim()), 190.0, |ui| {
                                     if buttons {
                                         // What Synapse calls a mouse function: another button.
                                         for (name, label) in mouse_functions() {

@@ -4,7 +4,7 @@ use crate::ops::{self, Removal};
 use crate::{Action, Args};
 use egui::{vec2, Align, CornerRadius, Frame, Layout, Margin, RichText, Sense};
 use openrazer_studio_core::install::{self, Installed, Options, APP_EXE};
-use openrazer_studio_core::theme::{self, icon, ACCENT, NAV, TEXT, TEXT_DIM, TEXT_FAINT};
+use openrazer_studio_core::theme::{self, icon};
 use openrazer_studio_core::widgets::{self, Button};
 use openrazer_studio_core::{t, tf};
 use std::path::PathBuf;
@@ -195,7 +195,7 @@ impl eframe::App for Setup {
         }
 
         // Who we are, along the top.
-        egui::TopBottomPanel::top("header").exact_height(76.0).show_separator_line(true).frame(Frame::new().fill(NAV).inner_margin(Margin::symmetric(24, 0))).show(ctx, |ui| {
+        egui::TopBottomPanel::top("header").exact_height(76.0).show_separator_line(true).frame(Frame::new().fill(theme::nav()).inner_margin(Margin::symmetric(24, 0))).show(ctx, |ui| {
             ui.horizontal_centered(|ui| {
                 ui.spacing_mut().item_spacing.x = 12.0;
                 let (rect, _) = ui.allocate_exact_size(vec2(36.0, 36.0), Sense::hover());
@@ -203,16 +203,16 @@ impl eframe::App for Setup {
                 ui.vertical(|ui| {
                     ui.spacing_mut().item_spacing.y = 0.0;
                     ui.add_space(16.0);
-                    ui.label(RichText::new("OpenRazer Studio").font(theme::bold(18.0)).color(TEXT));
-                    ui.label(RichText::new(tf("Setup · version {}", &[&ops::VERSION])).size(12.5).color(TEXT_DIM));
+                    ui.label(RichText::new("OpenRazer Studio").font(theme::bold(18.0)).color(theme::text()));
+                    ui.label(RichText::new(tf("Setup · version {}", &[&ops::VERSION])).size(12.5).color(theme::text_dim()));
                 });
             });
         });
         // What to do next, along the bottom, the main action on the right.
-        egui::TopBottomPanel::bottom("footer").exact_height(64.0).show_separator_line(true).frame(Frame::new().fill(NAV).inner_margin(Margin::symmetric(24, 0))).show(ctx, |ui| {
+        egui::TopBottomPanel::bottom("footer").exact_height(64.0).show_separator_line(true).frame(Frame::new().fill(theme::nav()).inner_margin(Margin::symmetric(24, 0))).show(ctx, |ui| {
             ui.horizontal_centered(|ui| self.footer(ui));
         });
-        egui::CentralPanel::default().frame(Frame::new().fill(theme::BG).inner_margin(Margin { left: 24, right: 24, top: 20, bottom: 0 })).show(ctx, |ui| {
+        egui::CentralPanel::default().frame(Frame::new().fill(theme::bg()).inner_margin(Margin { left: 24, right: 24, top: 20, bottom: 0 })).show(ctx, |ui| {
             egui::ScrollArea::vertical().auto_shrink([false, false]).show(ui, |ui| {
                 ui.spacing_mut().item_spacing.y = 12.0;
                 match self.page.clone() {
@@ -230,7 +230,7 @@ impl eframe::App for Setup {
 
 impl Setup {
     fn footer(&mut self, ui: &mut egui::Ui) {
-        ui.label(RichText::new(t("GPL-2.0-or-later. Not affiliated with Razer Inc.")).size(12.0).color(TEXT_FAINT));
+        ui.label(RichText::new(t("GPL-2.0-or-later. Not affiliated with Razer Inc.")).size(12.0).color(theme::text_faint()));
         ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
             ui.spacing_mut().item_spacing.x = 8.0;
             match self.page.clone() {
@@ -279,7 +279,7 @@ impl Setup {
 
     fn welcome(&mut self, ui: &mut egui::Ui) {
         if !ops::has_payload() {
-            widgets::banner(ui, theme::DANGER, icon::WARNING, t("Nothing to install"), t("This copy of the installer was built without the program inside it. Download the installer from the releases page."), |ui| {
+            widgets::banner(ui, theme::danger(), icon::WARNING, t("Nothing to install"), t("This copy of the installer was built without the program inside it. Download the installer from the releases page."), |ui| {
                 widgets::link_button(ui, t("Releases"), install::RELEASES);
             });
         }
@@ -320,17 +320,17 @@ impl Setup {
             let (response, _) = widgets::list_row(ui, false, 68.0, |ui| {
                 ui.spacing_mut().item_spacing.x = 14.0;
                 let (rect, _) = ui.allocate_exact_size(vec2(40.0, 40.0), Sense::hover());
-                ui.painter().rect_filled(rect, CornerRadius::same(theme::RADIUS_SM), theme::WELL);
-                ui.painter().text(rect.center(), egui::Align2::CENTER_CENTER, glyph, theme::icon_font(17.0), if danger { theme::DANGER } else { ACCENT });
+                ui.painter().rect_filled(rect, CornerRadius::same(theme::RADIUS_SM), theme::well());
+                ui.painter().text(rect.center(), egui::Align2::CENTER_CENTER, glyph, theme::icon_font(17.0), if danger { theme::danger() } else { theme::accent() });
                 let room = ui.available_width() - 30.0;
                 ui.allocate_ui_with_layout(vec2(room, 56.0), Layout::top_down(Align::Min), |ui| {
                     ui.spacing_mut().item_spacing.y = 2.0;
                     ui.add_space(8.0);
-                    ui.label(RichText::new(title).font(theme::bold(15.0)).color(TEXT));
-                    ui.add(egui::Label::new(RichText::new(text).size(12.5).color(TEXT_DIM)).truncate());
+                    ui.label(RichText::new(title).font(theme::bold(15.0)).color(theme::text()));
+                    ui.add(egui::Label::new(RichText::new(text).size(12.5).color(theme::text_dim())).truncate());
                 });
                 ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-                    widgets::icon(ui, icon::CHEVRON_RIGHT, 12.0, TEXT_FAINT);
+                    widgets::icon(ui, icon::CHEVRON_RIGHT, 12.0, theme::text_faint());
                 });
             });
             response.clicked()
@@ -355,7 +355,7 @@ impl Setup {
     }
 
     fn confirm_removal(&mut self, ui: &mut egui::Ui) {
-        ui.label(RichText::new(t("Remove OpenRazer Studio")).font(theme::bold(17.0)).color(TEXT));
+        ui.label(RichText::new(t("Remove OpenRazer Studio")).font(theme::bold(17.0)).color(theme::text()));
         widgets::help(ui, &tf("The program in {} and its shortcuts go. Your devices keep whatever lighting they show until they lose power.", &[&self.dir]));
         widgets::panel(ui, t("Also remove"), |ui| {
             widgets::toggle_row(ui, t("Also remove Studio's settings"), t("The macro library, links between apps and profiles, and window settings."), &mut self.removal.settings);
@@ -377,10 +377,10 @@ impl Setup {
         };
         widgets::panel(ui, title, |ui| {
             ui.horizontal(|ui| {
-                ui.add(egui::Spinner::new().size(16.0).color(ACCENT));
-                ui.label(RichText::new(&shared.step).color(TEXT));
+                ui.add(egui::Spinner::new().size(16.0).color(theme::accent()));
+                ui.label(RichText::new(&shared.step).color(theme::text()));
             });
-            ui.add(egui::ProgressBar::new(shared.fraction).desired_height(8.0).fill(ACCENT));
+            ui.add(egui::ProgressBar::new(shared.fraction).desired_height(8.0).fill(theme::accent()));
             for note in &shared.notes {
                 ui.label(widgets::faint(format!("· {note}")));
             }
@@ -389,7 +389,7 @@ impl Setup {
     }
 
     fn done(&mut self, ui: &mut egui::Ui, ok: bool, message: &str) {
-        let colour = if ok { ACCENT } else { theme::DANGER };
+        let colour = if ok { theme::accent() } else { theme::danger() };
         widgets::banner(ui, colour, if ok { icon::CHECK } else { icon::WARNING }, message, "", |ui| {
             if !ok {
                 ui.label(widgets::faint(tf("The details are also in {}", &[&std::env::temp_dir().join("openrazer-studio-setup.log").display()])));

@@ -4,7 +4,7 @@
 use super::effects::{self, PALETTE};
 use crate::preview;
 use egui::{epaint::Mesh, pos2, vec2, Align, Color32, CornerRadius, Layout, Pos2, Rect, Response, RichText, Sense, Shape, Stroke, StrokeKind, Ui};
-use openrazer_studio_core::theme::{self, ACCENT, BORDER, BORDER_HI, BORDER_HOVER, SURFACE_ACTIVE, SURFACE_HI, SURFACE_HOVER, TEXT, TEXT_DIM, TEXT_FAINT, WELL};
+use openrazer_studio_core::theme::{self};
 use openrazer_studio_core::{t, tf, widgets};
 
 /// The height of an effect tile.
@@ -28,9 +28,9 @@ fn gradient(painter: &egui::Painter, rect: Rect, colours: &[Color32]) {
 
 /// A strip of LEDs showing an effect as it runs, `t` seconds in.
 pub fn effect_strip(painter: &egui::Painter, rect: Rect, effect: &str, colours: &[Color32; 3], speed: i64, direction: i64, t: f32) {
-    painter.rect_filled(rect, CornerRadius::same(3), WELL);
+    painter.rect_filled(rect, CornerRadius::same(3), theme::well());
     if effect == "none" {
-        painter.line_segment([rect.left_bottom() + vec2(12.0, -8.0), rect.right_top() + vec2(-12.0, 8.0)], Stroke::new(1.5_f32, TEXT_FAINT));
+        painter.line_segment([rect.left_bottom() + vec2(12.0, -8.0), rect.right_top() + vec2(-12.0, 8.0)], Stroke::new(1.5_f32, theme::text_faint()));
         return;
     }
     let cells = 12;
@@ -67,16 +67,16 @@ pub fn effect_tile(ui: &mut Ui, effect: &str, colours: &[Color32; 3], selected: 
     let (rect, response) = ui.allocate_exact_size(vec2(width, TILE_HEIGHT), Sense::click());
     let hovered = ui.is_enabled() && response.hovered();
     let painter = ui.painter_at(rect);
-    let fill = if selected { SURFACE_ACTIVE } else if hovered { SURFACE_HOVER } else { SURFACE_HI };
-    let stroke = if selected { Stroke::new(1.5_f32, ACCENT) } else { Stroke::new(1.0_f32, if hovered { BORDER_HOVER } else { BORDER }) };
+    let fill = if selected { theme::surface_active() } else if hovered { theme::surface_hover() } else { theme::surface_hi() };
+    let stroke = if selected { Stroke::new(1.5_f32, theme::accent()) } else { Stroke::new(1.0_f32, if hovered { theme::border_hover() } else { theme::border() }) };
     painter.rect(rect, CornerRadius::same(theme::RADIUS_SM), fill, stroke, StrokeKind::Inside);
     let strip = Rect::from_min_size(rect.min + vec2(10.0, 10.0), vec2(rect.width() - 20.0, 32.0));
     effect_strip(&painter.with_clip_rect(strip.expand(4.0)), strip, effect, colours, 2, 1, time);
-    let colour = if selected || hovered { TEXT } else { TEXT_DIM };
+    let colour = if selected || hovered { theme::text() } else { theme::text_dim() };
     let name = widgets::galley_fit(ui, effects::label(effect), theme::body(13.0), colour, rect.width() - 16.0);
     painter.galley(pos2(rect.center().x - name.size().x / 2.0, rect.bottom() - 13.0 - name.size().y / 2.0), name, colour);
     if effects::SOFTWARE.contains(&effect) {
-        painter.text(rect.right_top() + vec2(-7.0, 6.0), egui::Align2::RIGHT_TOP, theme::icon::CODE, theme::icon_font(9.0), TEXT_FAINT);
+        painter.text(rect.right_top() + vec2(-7.0, 6.0), egui::Align2::RIGHT_TOP, theme::icon::CODE, theme::icon_font(9.0), theme::text_faint());
     }
     let response = response.on_hover_cursor(egui::CursorIcon::PointingHand);
     if effects::SOFTWARE.contains(&effect) {
@@ -113,9 +113,9 @@ pub fn dot(ui: &mut Ui, colour: Color32, size: f32, selected: bool) -> Response 
     let hovered = ui.is_enabled() && response.hovered();
     painter.circle_filled(rect.center(), size / 2.0 - 4.0, colour);
     if selected {
-        painter.circle_stroke(rect.center(), size / 2.0 - 1.0, Stroke::new(2.0_f32, TEXT));
+        painter.circle_stroke(rect.center(), size / 2.0 - 1.0, Stroke::new(2.0_f32, theme::text()));
     } else if hovered {
-        painter.circle_stroke(rect.center(), size / 2.0 - 1.0, Stroke::new(1.0_f32, BORDER_HOVER));
+        painter.circle_stroke(rect.center(), size / 2.0 - 1.0, Stroke::new(1.0_f32, theme::border_hover()));
     }
     response.on_hover_cursor(egui::CursorIcon::PointingHand)
 }
@@ -179,9 +179,9 @@ pub fn battery_of(ui: &mut Ui, detail: &crate::worker::Detail) {
             let (rect, response) = ui.allocate_exact_size(vec2(74.0, 20.0), Sense::hover());
             let painter = ui.painter();
             let body = Rect::from_min_size(pos2(rect.left(), rect.center().y - 6.5), vec2(24.0, 13.0));
-            painter.rect_stroke(body, CornerRadius::same(3), Stroke::new(1.2_f32, TEXT_FAINT), StrokeKind::Inside);
-            painter.rect_filled(Rect::from_min_size(pos2(body.right() + 1.0, body.center().y - 3.0), vec2(2.5, 6.0)), CornerRadius::same(1), TEXT_FAINT);
-            painter.text(pos2(body.right() + 9.0, rect.center().y), egui::Align2::LEFT_CENTER, format!("{level:.0}%"), theme::bold(12.5), TEXT_FAINT);
+            painter.rect_stroke(body, CornerRadius::same(3), Stroke::new(1.2_f32, theme::text_faint()), StrokeKind::Inside);
+            painter.rect_filled(Rect::from_min_size(pos2(body.right() + 1.0, body.center().y - 3.0), vec2(2.5, 6.0)), CornerRadius::same(1), theme::text_faint());
+            painter.text(pos2(body.right() + 9.0, rect.center().y), egui::Align2::LEFT_CENTER, format!("{level:.0}%"), theme::bold(12.5), theme::text_faint());
             response.on_hover_text(tf("Last reported {}: the device is not answering now", &[&crate::batterylog::ago(at, crate::batterylog::now())]));
         }
     }
@@ -191,13 +191,13 @@ pub fn battery(ui: &mut Ui, level: f64, charging: bool) -> Response {
     let (rect, response) = ui.allocate_exact_size(vec2(74.0, 20.0), Sense::hover());
     let painter = ui.painter();
     let body = Rect::from_min_size(pos2(rect.left(), rect.center().y - 6.5), vec2(24.0, 13.0));
-    painter.rect_stroke(body, CornerRadius::same(3), Stroke::new(1.2_f32, TEXT_DIM), StrokeKind::Inside);
-    painter.rect_filled(Rect::from_min_size(pos2(body.right() + 1.0, body.center().y - 3.0), vec2(2.5, 6.0)), CornerRadius::same(1), TEXT_DIM);
-    let colour = if charging { ACCENT } else if level < 20.0 { theme::DANGER } else if level < 40.0 { theme::WARN } else { ACCENT };
+    painter.rect_stroke(body, CornerRadius::same(3), Stroke::new(1.2_f32, theme::text_dim()), StrokeKind::Inside);
+    painter.rect_filled(Rect::from_min_size(pos2(body.right() + 1.0, body.center().y - 3.0), vec2(2.5, 6.0)), CornerRadius::same(1), theme::text_dim());
+    let colour = if charging { theme::accent() } else if level < 20.0 { theme::danger() } else if level < 40.0 { theme::warn() } else { theme::accent() };
     let fill = Rect::from_min_size(body.min + vec2(2.5, 2.5), vec2((body.width() - 5.0) * (level.clamp(0.0, 100.0) / 100.0) as f32, body.height() - 5.0));
     painter.rect_filled(fill, CornerRadius::same(1), colour);
     let text = format!("{level:.0}%{}", if charging { " ⚡" } else { "" });
-    painter.text(pos2(body.right() + 9.0, rect.center().y), egui::Align2::LEFT_CENTER, text, theme::bold(12.5), TEXT_DIM);
+    painter.text(pos2(body.right() + 9.0, rect.center().y), egui::Align2::LEFT_CENTER, text, theme::bold(12.5), theme::text_dim());
     response.on_hover_text(if charging { t("charging") } else { t("on battery") })
 }
 
@@ -237,10 +237,10 @@ fn chooser_details(ui: &mut Ui, id: &str, colour: &mut Color32, recent: &[[u8; 3
         ui.horizontal(|ui| {
             ui.spacing_mut().item_spacing.x = 8.0;
             let (rect, _) = ui.allocate_exact_size(vec2(32.0, 32.0), Sense::hover());
-            ui.painter().rect(rect, CornerRadius::same(theme::RADIUS_SM), *colour, Stroke::new(1.0_f32, BORDER_HI), StrokeKind::Inside);
+            ui.painter().rect(rect, CornerRadius::same(theme::RADIUS_SM), *colour, Stroke::new(1.0_f32, theme::border_hi()), StrokeKind::Inside);
             changed |= widgets::hex_field(ui, (id, "hex"), colour, 104.0);
         });
-        ui.label(RichText::new(t("Presets").to_uppercase()).font(theme::bold(10.5)).color(TEXT_FAINT).extra_letter_spacing(1.0));
+        ui.label(RichText::new(t("Presets").to_uppercase()).font(theme::bold(10.5)).color(theme::text_faint()).extra_letter_spacing(1.0));
         for line in PALETTE.chunks(6) {
             ui.horizontal(|ui| {
                 ui.spacing_mut().item_spacing.x = 8.0;
@@ -252,7 +252,7 @@ fn chooser_details(ui: &mut Ui, id: &str, colour: &mut Color32, recent: &[[u8; 3
                 }
             });
         }
-        ui.label(RichText::new(t("Recent").to_uppercase()).font(theme::bold(10.5)).color(TEXT_FAINT).extra_letter_spacing(1.0));
+        ui.label(RichText::new(t("Recent").to_uppercase()).font(theme::bold(10.5)).color(theme::text_faint()).extra_letter_spacing(1.0));
         ui.allocate_ui_with_layout(vec2(6.0 * 24.0 + 5.0 * 8.0, 24.0), Layout::left_to_right(Align::Center), |ui| {
             ui.set_min_height(24.0);
             ui.spacing_mut().item_spacing.x = 8.0;

@@ -8,7 +8,7 @@
 use super::app::App;
 use crate::worker::{Command, Device, Snapshot};
 use egui::{vec2, Align, Align2, Color32, CornerRadius, Frame, Layout, Margin, RichText, Sense, Stroke};
-use openrazer_studio_core::theme::{self, icon, CONTROL_H, TEXT, TEXT_DIM, TEXT_FAINT};
+use openrazer_studio_core::theme::{self, icon, CONTROL_H};
 use openrazer_studio_core::{t, tf};
 use openrazer_studio_core::widgets::{self, Button, IconButton, Standing};
 use serde_json::{json, Value};
@@ -63,7 +63,7 @@ pub fn panel(app: &mut App, ui: &mut egui::Ui, device: &Device, snap: &Snapshot)
             return;
         }
         if let Some((colour, text)) = attention(status) {
-            if colour == theme::WARN {
+            if colour == theme::warn() {
                 g.warning(&text);
             } else {
                 widgets::note(g.ui, icon::INFO, colour, &text);
@@ -91,7 +91,7 @@ fn attention(status: &Value) -> Option<(Color32, String)> {
         return None;
     }
     if status["running"] != true {
-        return Some((theme::WARN, t("Not working: the key filter is not available").to_string()));
+        return Some((theme::warn(), t("Not working: the key filter is not available").to_string()));
     }
     let program = status["foreground"].as_str().unwrap_or_default();
     let text = match status["paused"].as_str()? {
@@ -99,7 +99,7 @@ fn attention(status: &Value) -> Option<(Color32, String)> {
         "not allowed" => tf("Paused: {} is not on the allow list", &[&program]),
         _ => t("Paused: can't tell which program is in front").to_string(),
     };
-    Some((theme::INFO, text))
+    Some((theme::info(), text))
 }
 
 /// One key box of a pair: row, then side.
@@ -277,7 +277,7 @@ fn pair_rows(app: &mut App, ui: &mut egui::Ui, status: &Value) {
                         clicked_slot = Some((index, 0));
                     }
                     let (rect, _) = ui.allocate_exact_size(vec2(SWITCH_W, CONTROL_H), Sense::hover());
-                    ui.painter().text(rect.center(), Align2::CENTER_CENTER, icon::SWITCH, theme::icon_font(14.0), TEXT_FAINT);
+                    ui.painter().text(rect.center(), Align2::CENTER_CENTER, icon::SWITCH, theme::icon_font(14.0), theme::text_faint());
                     if key_slot(ui, &pair[1], waiting(1)).clicked() {
                         clicked_slot = Some((index, 1));
                     }
@@ -290,13 +290,13 @@ fn pair_rows(app: &mut App, ui: &mut egui::Ui, status: &Value) {
                 ui.spacing_mut().item_spacing.x = 8.0;
                 let (rect, _) = ui.allocate_exact_size(vec2(LIST_W, CONTROL_H), Sense::hover());
                 if pairs.is_empty() {
-                    ui.painter().text(rect.left_center() + vec2(TEXT_INSET, 0.0), Align2::LEFT_CENTER, t("No pairs: nothing to do"), theme::body(12.5), TEXT_FAINT);
+                    ui.painter().text(rect.left_center() + vec2(TEXT_INSET, 0.0), Align2::LEFT_CENTER, t("No pairs: nothing to do"), theme::body(12.5), theme::text_faint());
                 }
                 add = ui.add(IconButton::new(icon::ADD, t("Add a pair")).enabled(spare.is_some())).clicked();
             });
             if let Some(hint) = &hint {
                 ui.set_max_width(LIST_W);
-                ui.add(egui::Label::new(RichText::new(&hint.text).size(12.5).color(theme::DANGER)).wrap());
+                ui.add(egui::Label::new(RichText::new(&hint.text).size(12.5).color(theme::danger())).wrap());
             }
         });
     });
@@ -337,11 +337,11 @@ fn key_slot(ui: &mut egui::Ui, chosen: &str, listening: bool) -> egui::Response 
     let (rect, response) = ui.allocate_exact_size(vec2(KEY_W, CONTROL_H), Sense::click());
     let response = response.on_hover_cursor(egui::CursorIcon::PointingHand);
     let (edge, text, colour) = if listening {
-        (Stroke::new(1.5_f32, theme::ACCENT), t("Press a key…").to_string(), theme::ACCENT)
+        (Stroke::new(1.5_f32, theme::accent()), t("Press a key…").to_string(), theme::accent())
     } else {
-        (Stroke::new(1.0_f32, if response.hovered() { theme::BORDER_HOVER } else { theme::BORDER_HI }), chosen.strip_prefix("KEY_").unwrap_or(chosen).to_string(), TEXT)
+        (Stroke::new(1.0_f32, if response.hovered() { theme::border_hover() } else { theme::border_hi() }), chosen.strip_prefix("KEY_").unwrap_or(chosen).to_string(), theme::text())
     };
-    ui.painter().rect(rect, CornerRadius::same(theme::RADIUS_SM), theme::WELL, edge, egui::StrokeKind::Inside);
+    ui.painter().rect(rect, CornerRadius::same(theme::RADIUS_SM), theme::well(), edge, egui::StrokeKind::Inside);
     let galley = widgets::galley_fit(ui, &text, theme::body(14.0), colour, KEY_W - TEXT_INSET * 2.0);
     ui.painter().galley(rect.left_center() + vec2(TEXT_INSET, -galley.size().y / 2.0), galley, colour);
     response
@@ -372,8 +372,8 @@ fn deny_rows(app: &mut App, ui: &mut egui::Ui, status: &Value, error: Option<&st
                 ui.horizontal(|ui| {
                     ui.spacing_mut().item_spacing.x = 8.0;
                     let (rect, _) = ui.allocate_exact_size(vec2(LIST_W, CONTROL_H), Sense::hover());
-                    let text = widgets::galley_fit(ui, name, theme::body(14.0), TEXT, LIST_W - TEXT_INSET);
-                    ui.painter().galley(rect.left_center() + vec2(TEXT_INSET, -text.size().y / 2.0), text, TEXT);
+                    let text = widgets::galley_fit(ui, name, theme::body(14.0), theme::text(), LIST_W - TEXT_INSET);
+                    ui.painter().galley(rect.left_center() + vec2(TEXT_INSET, -text.size().y / 2.0), text, theme::text());
                     if ui.add(IconButton::new(icon::CLOSE, t("Remove")).danger()).clicked() {
                         let mut rest = denied.clone();
                         rest.remove(index);
@@ -408,7 +408,7 @@ fn deny_rows(app: &mut App, ui: &mut egui::Ui, status: &Value, error: Option<&st
             });
             if let Some(error) = error.filter(|_| !draft.edited) {
                 ui.set_max_width(LIST_W);
-                ui.add(egui::Label::new(RichText::new(error).size(12.5).color(theme::DANGER)).wrap());
+                ui.add(egui::Label::new(RichText::new(error).size(12.5).color(theme::danger())).wrap());
             }
         });
     });
@@ -422,12 +422,12 @@ fn deny_rows(app: &mut App, ui: &mut egui::Ui, status: &Value, error: Option<&st
 /// Shown once: turning it on means having read this.
 fn warning_dialog(app: &mut App, ui: &mut egui::Ui, confirming: egui::Id) {
     let mut close = false;
-    let frame = Frame::new().fill(theme::SURFACE).stroke(Stroke::new(1.0_f32, theme::BORDER_HI)).corner_radius(CornerRadius::same(theme::RADIUS)).shadow(theme::shadow()).inner_margin(Margin::same(20));
+    let frame = Frame::new().fill(theme::surface()).stroke(Stroke::new(1.0_f32, theme::border_hi())).corner_radius(CornerRadius::same(theme::RADIUS)).shadow(theme::shadow()).inner_margin(Margin::same(20));
     let modal = egui::Modal::new(egui::Id::new("snaptap-warning")).frame(frame).show(ui.ctx(), |ui| {
         ui.set_width(460.0);
         ui.spacing_mut().item_spacing = vec2(theme::SPACING, 10.0);
-        ui.label(RichText::new(t("Before you turn on Snap Tap")).font(theme::bold(17.0)).color(TEXT));
-        ui.add(egui::Label::new(RichText::new(t("Snap Tap changes your key presses in software. Some games forbid this: Counter-Strike 2 may kick you from official matches, and tournaments or other platforms may go further. Turn it off in those games. It does nothing in games running as administrator, and it may not work in every game.")).color(TEXT_DIM)).wrap());
+        ui.label(RichText::new(t("Before you turn on Snap Tap")).font(theme::bold(17.0)).color(theme::text()));
+        ui.add(egui::Label::new(RichText::new(t("Snap Tap changes your key presses in software. Some games forbid this: Counter-Strike 2 may kick you from official matches, and tournaments or other platforms may go further. Turn it off in those games. It does nothing in games running as administrator, and it may not work in every game.")).color(theme::text_dim())).wrap());
         widgets::divider(ui);
         ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
             if ui.add(Button::primary(t("I understand, turn it on"))).clicked() {

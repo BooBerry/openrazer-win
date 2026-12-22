@@ -6,7 +6,7 @@ use crate::settings::Settings;
 use crate::shell;
 use crate::worker::{Device, Snapshot};
 use egui::{vec2, Align, Color32, CornerRadius, Frame, Layout, Margin, Rect, RichText, Sense, Stroke, StrokeKind};
-use openrazer_studio_core::theme::{self, BORDER_HI, SURFACE, TEXT, TEXT_DIM};
+use openrazer_studio_core::theme::{self};
 use openrazer_studio_core::{t, tf, widgets};
 use std::collections::{HashSet, VecDeque};
 use std::time::{Duration, Instant};
@@ -192,10 +192,10 @@ fn window(ctx: &egui::Context, warning: &Warning) -> bool {
     let mut clicked = false;
     ctx.show_viewport_immediate(egui::ViewportId::from_hash_of("low-battery"), builder, |ctx, _| {
         shell::round_corners(&caption);
-        let frame = Frame::new().fill(SURFACE).stroke(Stroke::new(1.0_f32, BORDER_HI)).inner_margin(Margin { left: 22, right: 18, top: 0, bottom: 0 });
+        let frame = Frame::new().fill(theme::surface()).stroke(Stroke::new(1.0_f32, theme::border_hi())).inner_margin(Margin { left: 22, right: 18, top: 0, bottom: 0 });
         egui::CentralPanel::default().frame(frame).show(ctx, |ui| {
             let whole = ctx.screen_rect();
-            let colour = if warning.level < 20.0 { theme::DANGER } else { theme::WARN };
+            let colour = if warning.level < 20.0 { theme::danger() } else { theme::warn() };
             let bar = Rect::from_min_size(whole.min + vec2(8.0, 16.0), vec2(3.0, whole.height() - 32.0));
             ui.painter().rect_filled(bar, CornerRadius::same(2), colour);
             let response = ui.interact(whole, ui.id().with("close"), Sense::click());
@@ -206,9 +206,9 @@ fn window(ctx: &egui::Context, warning: &Warning) -> bool {
                 let width = ui.available_width();
                 ui.allocate_ui_with_layout(vec2(width, 40.0), Layout::top_down(Align::Min), |ui| {
                     ui.spacing_mut().item_spacing.y = 3.0;
-                    let name = widgets::galley_fit(ui, &warning.name, theme::bold(14.0), TEXT, width);
+                    let name = widgets::galley_fit(ui, &warning.name, theme::bold(14.0), theme::text(), width);
                     ui.label(name);
-                    ui.label(RichText::new(t("Low battery")).size(12.5).color(TEXT_DIM));
+                    ui.label(RichText::new(t("Low battery")).size(12.5).color(theme::text_dim()));
                 });
             });
         });
@@ -222,8 +222,8 @@ fn gauge(ui: &mut egui::Ui, level: f64, colour: Color32) {
     let (rect, _) = ui.allocate_exact_size(vec2(34.0, 18.0), Sense::hover());
     let painter = ui.painter();
     let body = Rect::from_min_size(rect.min, vec2(30.0, 18.0));
-    painter.rect_stroke(body, CornerRadius::same(4), Stroke::new(1.4_f32, TEXT_DIM), StrokeKind::Inside);
-    painter.rect_filled(Rect::from_min_size(egui::pos2(body.right() + 1.0, body.center().y - 4.0), vec2(3.0, 8.0)), CornerRadius::same(1), TEXT_DIM);
+    painter.rect_stroke(body, CornerRadius::same(4), Stroke::new(1.4_f32, theme::text_dim()), StrokeKind::Inside);
+    painter.rect_filled(Rect::from_min_size(egui::pos2(body.right() + 1.0, body.center().y - 4.0), vec2(3.0, 8.0)), CornerRadius::same(1), theme::text_dim());
     let inner = body.shrink(3.5);
     let fill = Rect::from_min_size(inner.min, vec2(inner.width() * (level / 100.0).clamp(0.06, 1.0) as f32, inner.height()));
     painter.rect_filled(fill, CornerRadius::same(1), colour);

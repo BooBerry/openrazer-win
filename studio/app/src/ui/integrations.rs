@@ -12,7 +12,7 @@ use crate::chroma;
 use crate::worker::{Command, Snapshot};
 use egui::{CornerRadius, Frame, Margin, RichText, Stroke};
 use openrazer_studio_core::install::REPOSITORY;
-use openrazer_studio_core::theme::{self, icon, BORDER, TEXT, TEXT_DIM};
+use openrazer_studio_core::theme::{self, icon};
 use openrazer_studio_core::widgets::{Button, Group, Standing, Tile};
 use openrazer_studio_core::{t, tf, widgets};
 use serde_json::Value;
@@ -275,7 +275,7 @@ fn game_list(app: &mut App, g: &mut Group) {
     }
     if app.settings.chroma_games.is_empty() {
         g.custom(|ui| {
-            ui.label(RichText::new(t("No games added yet.")).size(13.0).color(TEXT_DIM));
+            ui.label(RichText::new(t("No games added yet.")).size(13.0).color(theme::text_dim()));
         });
     }
     g.actions(|ui| {
@@ -382,8 +382,8 @@ fn music(ui: &mut egui::Ui) {
 fn developers(ui: &mut egui::Ui) {
     let endpoint = openrazer_studio_core::rpc::Endpoint::read().map(|e| format!("{}:{}", e.host, e.port));
     let code = |ui: &mut egui::Ui, text: &str| {
-        Frame::new().fill(theme::WELL).stroke(Stroke::new(1.0_f32, BORDER)).corner_radius(CornerRadius::same(4)).inner_margin(Margin::symmetric(8, 4)).show(ui, |ui| {
-            ui.add(egui::Label::new(RichText::new(text).monospace().size(12.5).color(TEXT)).truncate());
+        Frame::new().fill(theme::well()).stroke(Stroke::new(1.0_f32, theme::border())).corner_radius(CornerRadius::same(4)).inner_margin(Margin::symmetric(8, 4)).show(ui, |ui| {
+            ui.add(egui::Label::new(RichText::new(text).monospace().size(12.5).color(theme::text())).truncate());
         });
     };
     widgets::group(ui, t("Use it from"), |g| {

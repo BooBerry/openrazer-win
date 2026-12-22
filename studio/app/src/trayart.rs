@@ -1256,8 +1256,8 @@ fn pie(canvas: &mut Canvas, face: &Face, colours: &Ink) {
 mod tests {
     use super::*;
 
-    const DARK: Look = Look { dark: true, accent: None, size: 24 };
-    const LIGHT: Look = Look { dark: false, accent: None, size: 24 };
+    const DARK: Look = Look { dark: true, apps_dark: true, accent: None, size: 24 };
+    const LIGHT: Look = Look { dark: false, apps_dark: false, accent: None, size: 24 };
 
     fn face(level: u8, charge: Charge) -> Face {
         Face { level, charge, style: Style::Battery, large: false, kind: Kind::Mouse, by_level: false, full: Full::Number, backdrop: Backdrop::Dark, typeface: Typeface::PIXEL }

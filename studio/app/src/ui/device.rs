@@ -6,7 +6,7 @@ use super::app::{draw_picture, kind_label, scroll, App};
 use crate::settings::AppRule;
 use crate::worker::{Command, Device, Snapshot, Then};
 use egui::{vec2, Align, CornerRadius, Frame, Layout, Margin, Rect, RichText, Sense, Stroke};
-use openrazer_studio_core::theme::{self, icon, ACCENT, BORDER, SURFACE_HI, TEXT, TEXT_DIM, TEXT_FAINT};
+use openrazer_studio_core::theme::{self, icon};
 use openrazer_studio_core::widgets::{self, Button, Group, IconButton};
 use openrazer_studio_core::{t, tf};
 use serde_json::{json, Value};
@@ -165,7 +165,7 @@ fn scroll_wheel(ui: &mut egui::Ui, caps: &serde_json::Value, serial: &str, edit:
             g.custom(|ui| {
                 ui.vertical(|ui| {
                     ui.spacing_mut().item_spacing.y = 2.0;
-                    ui.label(RichText::new(t("Mode button")).size(14.0).color(TEXT));
+                    ui.label(RichText::new(t("Mode button")).size(14.0).color(theme::text()));
                     widgets::help(ui, t("The button under the wheel switches between the modes turned on here."));
                 });
             });
@@ -373,15 +373,15 @@ fn header(app: &mut App, ui: &mut egui::Ui, device: &Device, snap: &Snapshot) {
             ui.set_min_height(88.0);
             ui.spacing_mut().item_spacing = vec2(theme::SPACING, 4.0);
             ui.add_space(2.0);
-            let name = widgets::galley_fit(ui, &super::app::title(device, snap).to_uppercase(), theme::heavy(22.0), TEXT, text_width);
+            let name = widgets::galley_fit(ui, &super::app::title(device, snap).to_uppercase(), theme::heavy(22.0), theme::text(), text_width);
             let (rect, response) = ui.allocate_exact_size(vec2(text_width, 30.0), Sense::hover());
-            ui.painter().galley(egui::pos2(rect.left(), rect.center().y - name.size().y / 2.0), name, TEXT);
+            ui.painter().galley(egui::pos2(rect.left(), rect.center().y - name.size().y / 2.0), name, theme::text());
             response.on_hover_text(&device.name);
             let mut facts = vec![kind_label(&device.kind).to_string(), connection(caps).to_string(), format!("1532:{:04X}", device.pid)];
             if let Some(firmware) = &device.firmware {
                 facts.push(tf("Firmware {}", &[firmware]));
             }
-            let line = ui.add(egui::Label::new(RichText::new(facts.join("  ·  ")).size(13.0).color(TEXT_DIM)).truncate());
+            let line = ui.add(egui::Label::new(RichText::new(facts.join("  ·  ")).size(13.0).color(theme::text_dim())).truncate());
             if let Some(how) = connection_detail(caps) {
                 line.on_hover_text(how);
             }
@@ -392,17 +392,17 @@ fn header(app: &mut App, ui: &mut egui::Ui, device: &Device, snap: &Snapshot) {
                     super::widgets::battery_of(ui, detail);
                 }
                 if let Some(text) = charged.filter(|_| detail.is_some_and(|d| d.battery.is_some())) {
-                    ui.label(RichText::new(text).size(12.5).color(TEXT_FAINT));
+                    ui.label(RichText::new(text).size(12.5).color(theme::text_faint()));
                     ui.add_space(4.0);
                 }
                 if let Some(effect) = snap.software.get(&device.serial) {
-                    widgets::badge(ui, super::effects::label(effect), ACCENT);
+                    widgets::badge(ui, super::effects::label(effect), theme::accent());
                 }
                 if detail.and_then(|d| d.game_mode) == Some(true) {
-                    widgets::badge(ui, t("Game mode"), theme::WARN);
+                    widgets::badge(ui, t("Game mode"), theme::warn());
                 }
                 if detail.and_then(|d| d.audio.as_ref()).is_some_and(|a| a["microphone_muted"] == true) {
-                    widgets::badge(ui, t("Microphone muted"), theme::WARN);
+                    widgets::badge(ui, t("Microphone muted"), theme::warn());
                 }
             });
         });
@@ -410,7 +410,7 @@ fn header(app: &mut App, ui: &mut egui::Ui, device: &Device, snap: &Snapshot) {
             ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
                 ui.allocate_ui_with_layout(vec2(220.0, 60.0), Layout::top_down(Align::Min), |ui| {
                     ui.spacing_mut().item_spacing.y = 6.0;
-                    ui.label(RichText::new(t("Profile")).size(12.5).color(TEXT_DIM));
+                    ui.label(RichText::new(t("Profile")).size(12.5).color(theme::text_dim()));
                     profile_switcher(app, ui, device, snap);
                 });
             });
@@ -545,9 +545,9 @@ fn performance(app: &mut App, ui: &mut egui::Ui, device: &Device, snap: &Snapsho
                                     for (i, stage) in stages.iter_mut().enumerate() {
                                         let number = i as i64 + 1;
                                         let (row, _) = widgets::list_row(ui, active == number, 44.0, |ui| {
-                                            ui.label(RichText::new(tf("Stage {}", &[&number])).font(theme::bold(13.5)).color(TEXT));
+                                            ui.label(RichText::new(tf("Stage {}", &[&number])).font(theme::bold(13.5)).color(theme::text()));
                                             if active == number {
-                                                widgets::badge(ui, t("In use"), ACCENT);
+                                                widgets::badge(ui, t("In use"), theme::accent());
                                             }
                                             ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
                                                 ui.spacing_mut().item_spacing.x = 6.0;
@@ -692,19 +692,19 @@ fn power(app: &mut App, ui: &mut egui::Ui, device: &Device, snap: &Snapshot) {
             widgets::panel(ui, t("Battery"), |ui| match detail.battery {
                 Some(level) => {
                     let charging = detail.charging.unwrap_or(false);
-                    let colour = if level < 20.0 { theme::DANGER } else { ACCENT };
+                    let colour = if level < 20.0 { theme::danger() } else { theme::accent() };
                     ui.horizontal(|ui| {
                         ui.label(RichText::new(format!("{level:.0}%")).font(theme::heavy(40.0)).color(colour));
                         ui.vertical(|ui| {
                             ui.add_space(12.0);
                             match detail.battery_seen {
-                                Some(at) => ui.label(RichText::new(tf("last reported {}", &[&crate::batterylog::ago(at, crate::batterylog::now())])).color(TEXT_FAINT)),
-                                None => ui.label(RichText::new(if charging { t("charging") } else { t("on battery") }).color(TEXT_DIM)),
+                                Some(at) => ui.label(RichText::new(tf("last reported {}", &[&crate::batterylog::ago(at, crate::batterylog::now())])).color(theme::text_faint())),
+                                None => ui.label(RichText::new(if charging { t("charging") } else { t("on battery") }).color(theme::text_dim())),
                             };
                         });
                     });
                     let (rect, _) = ui.allocate_exact_size(vec2(ui.available_width(), 8.0), Sense::hover());
-                    ui.painter().rect_filled(rect, CornerRadius::same(4), SURFACE_HI);
+                    ui.painter().rect_filled(rect, CornerRadius::same(4), theme::surface_hi());
                     ui.painter().rect_filled(Rect::from_min_size(rect.min, vec2(rect.width() * (level / 100.0).clamp(0.0, 1.0) as f32, rect.height())), CornerRadius::same(4), colour);
                     if let Some(text) = last_charged(device, snap) {
                         ui.add_space(4.0);
@@ -795,7 +795,7 @@ pub fn profile_switcher(app: &mut App, ui: &mut egui::Ui, device: &Device, snap:
     let width = ui.available_width();
     ui.add_enabled_ui(!names.is_empty(), |ui| {
         let label = active.as_deref().unwrap_or(if names.is_empty() { t("No profiles saved") } else { t("Apply a profile…") });
-        let shown = RichText::new(label).color(if active.is_some() { TEXT } else { TEXT_DIM });
+        let shown = RichText::new(label).color(if active.is_some() { theme::text() } else { theme::text_dim() });
         widgets::select(ui, ("profile", &device.serial), shown, width, |ui| {
             for name in &names {
                 let current = active.as_deref() == Some(name.as_str());
@@ -886,12 +886,12 @@ fn profile_row(app: &mut App, ui: &mut egui::Ui, serial: &str, profile: &serde_j
             ui.vertical(|ui| {
                 ui.spacing_mut().item_spacing.y = 2.0;
                 ui.horizontal(|ui| {
-                    ui.label(RichText::new(&name).font(theme::bold(14.5)).color(TEXT));
+                    ui.label(RichText::new(&name).font(theme::bold(14.5)).color(theme::text()));
                     if is_active {
-                        widgets::badge(ui, t("Active"), theme::INFO);
+                        widgets::badge(ui, t("Active"), theme::info());
                     }
                     if is_default {
-                        widgets::badge(ui, t("Default"), ACCENT);
+                        widgets::badge(ui, t("Default"), theme::accent());
                     }
                 });
                 let when = saved.split('.').next().unwrap_or(saved).replace('T', " ");
@@ -937,11 +937,11 @@ fn profile_row(app: &mut App, ui: &mut egui::Ui, serial: &str, profile: &serde_j
             let linked: Vec<String> = app.settings.app_rules.iter().filter(|r| r.serial == serial && r.profile == name).map(|r| r.exe.clone()).collect();
             ui.label(widgets::faint(if linked.is_empty() { t("No app linked") } else { t("Linked apps:") }));
             for exe in &linked {
-                Frame::new().fill(theme::WELL).stroke(Stroke::new(1.0_f32, BORDER)).corner_radius(CornerRadius::same(4)).inner_margin(Margin { left: 8, right: 2, top: 1, bottom: 1 }).show(ui, |ui| {
+                Frame::new().fill(theme::well()).stroke(Stroke::new(1.0_f32, theme::border())).corner_radius(CornerRadius::same(4)).inner_margin(Margin { left: 8, right: 2, top: 1, bottom: 1 }).show(ui, |ui| {
                     ui.horizontal(|ui| {
                         ui.spacing_mut().item_spacing.x = 4.0;
-                        widgets::icon(ui, icon::APP, 11.0, TEXT_DIM);
-                        ui.label(RichText::new(exe).size(12.5).color(TEXT));
+                        widgets::icon(ui, icon::APP, 11.0, theme::text_dim());
+                        ui.label(RichText::new(exe).size(12.5).color(theme::text()));
                         if ui.add(IconButton::new(icon::CLOSE, t("Unlink")).size(20.0)).clicked() {
                             app.settings.app_rules.retain(|r| !(r.serial == serial && r.profile == name && &r.exe == exe));
                             app.save_settings();
@@ -987,13 +987,13 @@ fn link_app_dialog(app: &mut App, ui: &mut egui::Ui) {
     let Some(serial) = app.selected.clone() else { return };
     let mut chosen: Option<String> = None;
     let mut cancel = false;
-    let frame = Frame::new().fill(theme::SURFACE).stroke(Stroke::new(1.0_f32, theme::BORDER_HI)).corner_radius(CornerRadius::same(theme::RADIUS)).shadow(theme::shadow()).inner_margin(Margin::same(20));
+    let frame = Frame::new().fill(theme::surface()).stroke(Stroke::new(1.0_f32, theme::border_hi())).corner_radius(CornerRadius::same(theme::RADIUS)).shadow(theme::shadow()).inner_margin(Margin::same(20));
     let modal = egui::Modal::new(egui::Id::new("link-app")).frame(frame).show(ui.ctx(), |ui| {
         ui.set_width(500.0);
         ui.spacing_mut().item_spacing.y = 10.0;
-        ui.label(RichText::new(tf("Link an app to “{}”", &[&profile])).font(theme::bold(17.0)).color(TEXT));
+        ui.label(RichText::new(tf("Link an app to “{}”", &[&profile])).font(theme::bold(17.0)).color(theme::text()));
         widgets::help(ui, t("Whenever this app is in front, the profile is applied."));
-        ui.label(RichText::new(t("Apps open now")).font(theme::bold(13.5)).color(TEXT));
+        ui.label(RichText::new(t("Apps open now")).font(theme::bold(13.5)).color(theme::text()));
         egui::ScrollArea::vertical().max_height(150.0).show(ui, |ui| {
             ui.horizontal_wrapped(|ui| {
                 ui.spacing_mut().item_spacing = vec2(6.0, 6.0);
@@ -1008,7 +1008,7 @@ fn link_app_dialog(app: &mut App, ui: &mut egui::Ui) {
                 }
             });
         });
-        ui.label(RichText::new(t("Or by its file name")).font(theme::bold(13.5)).color(TEXT));
+        ui.label(RichText::new(t("Or by its file name")).font(theme::bold(13.5)).color(theme::text()));
         ui.horizontal(|ui| {
             widgets::text_field(ui, &mut app.device_ui.app_name, "game.exe", ui.available_width() - 200.0);
             let name = app.device_ui.app_name.trim().to_lowercase();
@@ -1098,7 +1098,7 @@ fn dock(app: &mut App, ui: &mut egui::Ui, device: &Device, snap: &Snapshot) {
                             if ui.add(Button::secondary(t("Unpair")).icon(icon::CLOSE)).clicked() {
                                 command = Some(("unpair_mouse", pid));
                             }
-                            ui.add(egui::Label::new(RichText::new(&name).color(TEXT_DIM)).truncate());
+                            ui.add(egui::Label::new(RichText::new(&name).color(theme::text_dim())).truncate());
                         });
                     });
                 }

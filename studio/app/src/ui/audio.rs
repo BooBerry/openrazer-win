@@ -5,7 +5,7 @@
 
 use super::app::App;
 use crate::worker::{Command, Detail, Device, Snapshot, Then};
-use openrazer_studio_core::theme::{self, icon, ACCENT};
+use openrazer_studio_core::theme::{self, icon};
 use openrazer_studio_core::widgets::{self, Button};
 use openrazer_studio_core::t;
 use serde_json::{json, Value};
@@ -68,7 +68,7 @@ pub fn page(app: &mut App, ui: &mut egui::Ui, device: &Device, snap: &Snapshot) 
     if !snap.synapse.is_empty() && caps["protocol"] == "blackshark" {
         widgets::banner(
             ui,
-            theme::WARN,
+            theme::warn(),
             icon::WARNING,
             t("Razer Synapse is running"),
             t("With Synapse open, this headset's mute button can leave the microphone level in Windows at zero. Close it and the button simply mutes, and everything on this page still works."),
@@ -114,9 +114,9 @@ fn microphone(app: &mut App, ui: &mut egui::Ui, device: &Device, audio: &Value, 
         if audio["microphone_muted"].is_boolean() {
             g.field(t("Right now"), t("The mute button on the headset decides this."), |ui| {
                 if audio["microphone_muted"] == true {
-                    widgets::badge(ui, t("Muted"), theme::WARN);
+                    widgets::badge(ui, t("Muted"), theme::warn());
                 } else {
-                    widgets::badge(ui, t("On"), ACCENT);
+                    widgets::badge(ui, t("On"), theme::accent());
                 }
             });
         }
@@ -188,7 +188,7 @@ fn equalizer(app: &mut App, ui: &mut egui::Ui, device: &Device, caps: &Value) {
         if edit.audio.preset == "custom" || per_preset {
             if per_preset {
                 g.ui.add_enabled_ui(enabled, |ui| {
-                    widgets::note(ui, icon::INFO, theme::TEXT_FAINT, t("Each preset keeps a curve of its own. Moving a band changes the chosen preset, in the headset."));
+                    widgets::note(ui, icon::INFO, theme::text_faint(), t("Each preset keeps a curve of its own. Moving a band changes the chosen preset, in the headset."));
                 });
             }
             {
@@ -291,9 +291,9 @@ pub fn quick(app: &mut App, ui: &mut egui::Ui, device: &Device, detail: &Detail,
     if audio["microphone_muted"].is_boolean() {
         widgets::row(ui, t("Microphone"), "", |ui| {
             if audio["microphone_muted"] == true {
-                widgets::badge(ui, t("Muted"), theme::WARN);
+                widgets::badge(ui, t("Muted"), theme::warn());
             } else {
-                widgets::badge(ui, t("On"), ACCENT);
+                widgets::badge(ui, t("On"), theme::accent());
             }
         });
     }

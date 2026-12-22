@@ -62,16 +62,21 @@ fn main() -> eframe::Result<()> {
         .ok()
         .and_then(|s| s.split_once('x').and_then(|(w, h)| Some([w.trim().parse::<f32>().ok()?, h.trim().parse::<f32>().ok()?])))
         .unwrap_or([1320.0, 860.0]);
+    // Mica needs a see-through window, which is made so when it opens: a
+    // switch to Mica later shows after a restart.  Not with Mica off, so the
+    // window is as it always was for everyone who has not chosen it.
+    let see_through = settings::Settings::load().mica && shell::mica_supported();
     let options = eframe::NativeOptions {
         viewport: egui::ViewportBuilder::default()
             .with_title(shell::WINDOW_TITLE)
+            .with_transparent(see_through)
             .with_inner_size(size)
             .with_min_inner_size([1000.0, 660.0])
             .with_visible(!background)
             .with_icon(Arc::new(icon)),
         ..Default::default()
     };
-    eframe::run_native(shell::WINDOW_TITLE, options, Box::new(move |cc| Ok(Box::new(ui::App::new(cc, background)))))
+    eframe::run_native(shell::WINDOW_TITLE, options, Box::new(move |cc| Ok(Box::new(ui::App::new(cc, background, see_through)))))
 }
 
 /// Print to the console that started us, if any: this is a windowed program.

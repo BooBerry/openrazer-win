@@ -7,7 +7,7 @@ use super::edit::light_up;
 use super::effects::{self, PALETTE};
 use crate::worker::{Command, DaemonState, Device, Snapshot, Then};
 use egui::{vec2, Color32, CornerRadius, Frame, Margin, RichText, Sense, Stroke};
-use openrazer_studio_core::theme::{self, icon, ACCENT, BORDER, BORDER_HI, SURFACE, TEXT, TEXT_DIM, TEXT_FAINT};
+use openrazer_studio_core::theme::{self, icon};
 use openrazer_studio_core::widgets::{self, Button};
 use openrazer_studio_core::{t, tf};
 use serde_json::json;
@@ -38,7 +38,7 @@ pub fn page(app: &mut App, ui: &mut egui::Ui, snap: &Snapshot) {
             // Synapse" would be an accusation made before the search began.
             widgets::plain_panel(ui, |ui| {
                 widgets::empty_state(ui, t("Looking for devices…"), t("The daemon has only just started. This takes a few seconds."), |ui| {
-                    ui.add(egui::Spinner::new().size(18.0).color(ACCENT));
+                    ui.add(egui::Spinner::new().size(18.0).color(theme::accent()));
                 });
             });
             return;
@@ -94,7 +94,7 @@ fn notices(app: &mut App, ui: &mut egui::Ui, snap: &Snapshot) {
         let tx = app.tx.clone();
         widgets::banner(
             ui,
-            theme::WARN,
+            theme::warn(),
             icon::WARNING,
             t("Razer Synapse is running"),
             t("Synapse talks to the same devices, and the two will keep overwriting each other's lighting and settings. Close it to let OpenRazer have them to itself."),
@@ -108,7 +108,7 @@ fn notices(app: &mut App, ui: &mut egui::Ui, snap: &Snapshot) {
     }
     if !snap.unsupported.is_empty() {
         let names: Vec<String> = snap.unsupported.iter().map(|(pid, name)| if name.is_empty() { format!("1532:{pid:04X}") } else { format!("{name} (1532:{pid:04X})") }).collect();
-        widgets::banner(ui, theme::INFO, icon::INFO, t("Some Razer devices are not supported yet"), &names.join(", "), |ui| {
+        widgets::banner(ui, theme::info(), icon::INFO, t("Some Razer devices are not supported yet"), &names.join(", "), |ui| {
             widgets::link_button(ui, t("Ask for one to be added"), &format!("{}/issues/new?template=device-not-detected.md", openrazer_studio_core::install::REPOSITORY));
         });
     }
@@ -117,7 +117,7 @@ fn notices(app: &mut App, ui: &mut egui::Ui, snap: &Snapshot) {
         let body = format!("{}\n{}", names.join(", "), t("Windows' own driver cannot send the request these mice take their settings by. libusb-win32's filter driver can: it sits on top of the mouse's driver, so the mouse keeps working as a mouse. Installing it downloads libusb-win32 from GitHub and asks for administrator rights."));
         let tx = app.tx.clone();
         let busy = snap.busy;
-        widgets::banner(ui, theme::INFO, icon::INFO, t("Some Razer devices need a driver to be set up"), &body, |ui| {
+        widgets::banner(ui, theme::info(), icon::INFO, t("Some Razer devices need a driver to be set up"), &body, |ui| {
             if ui.add_enabled(!busy, Button::primary(t("Install the driver")).small()).clicked() {
                 let _ = tx.send(Command::Driver { install: true });
             }
@@ -213,8 +213,8 @@ fn card(app: &mut App, ui: &mut egui::Ui, device: &Device, snap: &Snapshot, row:
     let serial = device.serial.clone();
     let hovered = ui.rect_contains_pointer(ui.max_rect().intersect(egui::Rect::from_min_size(ui.cursor().min, vec2(ui.available_width(), STAGE_HEIGHT + 90.0))));
     let card = Frame::new()
-        .fill(SURFACE)
-        .stroke(Stroke::new(1.0_f32, if hovered { BORDER_HI } else { BORDER }))
+        .fill(theme::surface())
+        .stroke(Stroke::new(1.0_f32, if hovered { theme::border_hi() } else { theme::border() }))
         .corner_radius(CornerRadius::same(theme::RADIUS))
         .show(ui, |ui| {
             ui.set_width(ui.available_width());
@@ -254,9 +254,9 @@ fn card(app: &mut App, ui: &mut egui::Ui, device: &Device, snap: &Snapshot, row:
                 ui.spacing_mut().item_spacing.y = 4.0;
                 ui.horizontal(|ui| {
                     let name_width = ui.available_width() - 82.0;
-                    let name = widgets::galley_fit(ui, &super::app::title(device, snap), theme::bold(16.5), TEXT, name_width);
+                    let name = widgets::galley_fit(ui, &super::app::title(device, snap), theme::bold(16.5), theme::text(), name_width);
                     let (rect, response) = ui.allocate_exact_size(vec2(name_width, 24.0), Sense::click());
-                    ui.painter().galley(egui::pos2(rect.left(), rect.center().y - name.size().y / 2.0), name, TEXT);
+                    ui.painter().galley(egui::pos2(rect.left(), rect.center().y - name.size().y / 2.0), name, theme::text());
                     if response.on_hover_cursor(egui::CursorIcon::PointingHand).on_hover_text(&device.name).clicked() {
                         app.open_device(&serial, None);
                     }
@@ -267,16 +267,16 @@ fn card(app: &mut App, ui: &mut egui::Ui, device: &Device, snap: &Snapshot, row:
                 ui.horizontal(|ui| {
                     ui.spacing_mut().item_spacing.x = 6.0;
                     let line = format!("{} · {}", kind_label(&device.kind), super::device::connection(caps.as_ref()));
-                    let line = ui.label(RichText::new(line).size(12.5).color(TEXT_DIM));
+                    let line = ui.label(RichText::new(line).size(12.5).color(theme::text_dim()));
                     if let Some(how) = super::device::connection_detail(caps.as_ref()) {
                         line.on_hover_text(how);
                     }
                     ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                         if detail.game_mode == Some(true) {
-                            widgets::badge(ui, t("Game mode"), theme::WARN);
+                            widgets::badge(ui, t("Game mode"), theme::warn());
                         }
                         if let Some(effect) = snap.software.get(&serial) {
-                            widgets::badge(ui, effects::label(effect), ACCENT);
+                            widgets::badge(ui, effects::label(effect), theme::accent());
                         }
                     });
                 });
@@ -297,7 +297,7 @@ fn card(app: &mut App, ui: &mut egui::Ui, device: &Device, snap: &Snapshot, row:
                 match caps.as_ref() {
                     Some(caps) => quick_settings(app, ui, device, &detail, caps, snap),
                     None => {
-                        ui.add(egui::Spinner::new().color(TEXT_FAINT));
+                        ui.add(egui::Spinner::new().color(theme::text_faint()));
                     }
                 }
                 widgets::equalise(ui, row);
@@ -326,7 +326,7 @@ fn card(app: &mut App, ui: &mut egui::Ui, device: &Device, snap: &Snapshot, row:
     let after = ui.ctx().pointer_interact_pos().is_some_and(|p| p.x > rect.center().x);
     if target.dnd_hover_payload::<super::order::Dragged>().is_some() {
         let x = if after { rect.right() + theme::GAP / 2.0 } else { rect.left() - theme::GAP / 2.0 };
-        ui.painter().with_clip_rect(ui.ctx().screen_rect()).vline(x, rect.y_range(), Stroke::new(2.0_f32, ACCENT));
+        ui.painter().with_clip_rect(ui.ctx().screen_rect()).vline(x, rect.y_range(), Stroke::new(2.0_f32, theme::accent()));
     }
     target.dnd_release_payload::<super::order::Dragged>().map(|dragged| (dragged.0, index + usize::from(after)))
 }

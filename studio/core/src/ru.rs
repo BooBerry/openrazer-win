@@ -978,4 +978,10 @@ pub const RU: &[(&str, &str)] = &[
     ("Colour by charge", "Цвет по заряду"),
     ("Red, orange, yellow, lime and green as the charge goes up, instead of the taskbar's own text colour.", "Красный, оранжевый, жёлтый, салатовый и зелёный по мере роста заряда вместо цвета текста панели задач."),
     ("On your taskbar as it is now: 85%, low, charging, a device that is away, and a full one.", "На вашей панели задач в её нынешнем виде: 85%, низкий заряд, зарядка, отключённое устройство и полностью заряженное."),
+    ("Theme", "Тема"),
+    ("Auto follows the colour mode Windows has for apps, and switches with it.", "«Авто» следует цветовому режиму Windows для приложений и переключается вместе с ним."),
+    ("Auto", "Авто"),
+    ("Mica", "Mica"),
+    ("Windows 11's tinted backdrop behind the page, in either theme.", "Тонированный фон Windows 11 за страницей, в любой теме."),
+    ("Takes effect when Studio next starts.", "Вступит в силу при следующем запуске Studio."),
 ];

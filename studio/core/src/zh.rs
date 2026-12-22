@@ -956,4 +956,10 @@ pub const ZH: &[(&str, &str)] = &[
     ("Colour by charge", "按电量着色"),
     ("Red, orange, yellow, lime and green as the charge goes up, instead of the taskbar's own text colour.", "随电量升高依次为红、橙、黄、黄绿和绿色，而不是任务栏自身的文字颜色。"),
     ("On your taskbar as it is now: 85%, low, charging, a device that is away, and a full one.", "在你当前的任务栏上：85%、电量低、正在充电、不在的设备，以及已充满的设备。"),
+    ("Theme", "主题"),
+    ("Auto follows the colour mode Windows has for apps, and switches with it.", "“自动”跟随 Windows 为应用设置的颜色模式，并随之切换。"),
+    ("Auto", "自动"),
+    ("Mica", "云母"),
+    ("Windows 11's tinted backdrop behind the page, in either theme.", "页面后方的 Windows 11 着色背景，深色和浅色主题均可使用。"),
+    ("Takes effect when Studio next starts.", "下次启动 Studio 时生效。"),
 ];

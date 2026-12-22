@@ -7,10 +7,11 @@
 use super::app::{scroll, App, Page};
 use super::battery;
 use crate::worker::{Command, DaemonState, Snapshot};
+use crate::settings::Theme;
 use egui::{vec2, Align, Frame, Layout, Margin, RichText, Stroke};
 use openrazer_studio_core::i18n::Lang;
 use openrazer_studio_core::install::{self, COMMUNITY, REPOSITORY};
-use openrazer_studio_core::theme::{self, icon, ACCENT, BORDER, SURFACE, TEXT_DIM, TEXT_FAINT};
+use openrazer_studio_core::theme::{self, icon};
 use openrazer_studio_core::widgets::{self, Button, IconButton, Look, Standing};
 use openrazer_studio_core::{t, tf};
 
@@ -98,8 +99,8 @@ pub fn page(app: &mut App, ui: &mut egui::Ui, snap: &Snapshot) {
 /// The two looks, and where to say which is better.
 fn look_strip(app: &mut App, ui: &mut egui::Ui) {
     Frame::new()
-        .fill(SURFACE)
-        .stroke(Stroke::new(1.0_f32, BORDER))
+        .fill(theme::surface())
+        .stroke(Stroke::new(1.0_f32, theme::border()))
         .corner_radius(theme::RADIUS)
         .inner_margin(Margin::symmetric(14, 8))
         .show(ui, |ui| {
@@ -117,8 +118,8 @@ fn look_strip(app: &mut App, ui: &mut egui::Ui) {
                 }
                 ui.with_layout(Layout::left_to_right(Align::Center), |ui| {
                     ui.spacing_mut().item_spacing.x = 10.0;
-                    widgets::icon(ui, icon::LAYERS, 15.0, ACCENT);
-                    ui.add(egui::Label::new(RichText::new(t("Studio has two layouts for now. Try both, then vote for the one to keep.")).size(13.0).color(TEXT_DIM)).truncate());
+                    widgets::icon(ui, icon::LAYERS, 15.0, theme::accent());
+                    ui.add(egui::Label::new(RichText::new(t("Studio has two layouts for now. Try both, then vote for the one to keep.")).size(13.0).color(theme::text_dim())).truncate());
                 });
             });
         });
@@ -138,7 +139,7 @@ fn section(app: &mut App, ui: &mut egui::Ui, snap: &Snapshot) {
         widgets::reading_column(ui, |ui| {
             ui.spacing_mut().item_spacing.y = 4.0;
             ui.label(RichText::new(title).font(theme::bold(20.0)));
-            ui.add(egui::Label::new(RichText::new(subtitle).size(13.0).color(TEXT_DIM)).wrap());
+            ui.add(egui::Label::new(RichText::new(subtitle).size(13.0).color(theme::text_dim())).wrap());
             ui.add_space(theme::GAP - 4.0);
             ui.spacing_mut().item_spacing.y = theme::GAP;
             match app.settings_ui.section {
@@ -183,6 +184,31 @@ fn general(app: &mut App, ui: &mut egui::Ui) {
             // just been switched to it.
             theme::install_fonts(g.ui.ctx());
             app.save_settings();
+        }
+        let mut theme_choice = app.settings.theme;
+        g.row(t("Theme"), t("Auto follows the colour mode Windows has for apps, and switches with it."), |ui| {
+            let options = [
+                (Theme::Dark, t("Dark").to_string()),
+                (Theme::Light, t("Light").to_string()),
+                (Theme::Auto, t("Auto").to_string()),
+            ];
+            if widgets::segmented(ui, &options, &mut theme_choice) {
+                app.settings.theme = theme_choice;
+                app.save_settings();
+            }
+        });
+        if crate::shell::mica_supported() {
+            let mut mica = app.settings.mica;
+            // The window is made see-through for Mica when it opens.
+            let help = if mica == app.mica_now() {
+                t("Windows 11's tinted backdrop behind the page, in either theme.")
+            } else {
+                t("Takes effect when Studio next starts.")
+            };
+            if g.toggle(t("Mica"), help, &mut mica) {
+                app.settings.mica = mica;
+                app.save_settings();
+            }
         }
     });
     widgets::group(ui, t("Profiles"), |g| {
@@ -546,7 +572,7 @@ fn daemon(app: &mut App, ui: &mut egui::Ui, snap: &Snapshot) {
                     app.send(Command::Rescan);
                 }
                 if busy {
-                    ui.add(egui::Spinner::new().size(14.0).color(TEXT_FAINT));
+                    ui.add(egui::Spinner::new().size(14.0).color(theme::text_faint()));
                 }
             });
         }
