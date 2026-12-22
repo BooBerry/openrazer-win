@@ -17,6 +17,11 @@ use std::time::{Duration, Instant};
 const POLL: Duration = Duration::from_millis(2000);
 /// Battery levels change slowly, and reading them wakes wireless devices.
 const BATTERY_POLL: Duration = Duration::from_secs(30);
+/// Charging starts and stops the moment a device is docked, plugged in or
+/// lifted, and is shown at once: its state alone is read this often, a
+/// single small report, and the level with it when it changes.  At the
+/// battery rate a change took fifteen seconds on average to show.
+const CHARGING_POLL: Duration = Duration::from_secs(2);
 /// How often to look for Razer Synapse and for devices the port cannot drive.
 const SLOW_POLL: Duration = Duration::from_secs(10);
 
@@ -213,7 +218,7 @@ pub fn spawn(shared: Shared, repaint: impl Fn() + Send + 'static) -> Sender<Comm
     std::thread::Builder::new()
         .name("daemon".into())
         .spawn(move || {
-            Worker { shared, client: None, battery_at: HashMap::new(), batteries: crate::batterylog::BatteryLog::load(), slow_at: None, repaint: Box::new(repaint) }.run(rx)
+            Worker { shared, client: None, battery_at: HashMap::new(), charging_due: HashMap::new(), batteries: crate::batterylog::BatteryLog::load(), slow_at: None, repaint: Box::new(repaint) }.run(rx)
         })
         .expect("the worker thread starts");
     tx
@@ -223,6 +228,8 @@ struct Worker {
     shared: Shared,
     client: Option<Client>,
     battery_at: HashMap<String, Instant>,
+    /// When each device's charging state is next read on its own.
+    charging_due: HashMap<String, Instant>,
     /// The last real battery reading of each device.
     batteries: crate::batterylog::BatteryLog,
     slow_at: Option<Instant>,
@@ -367,6 +374,34 @@ impl Worker {
         for serial in due {
             self.battery_at.insert(serial.clone(), Instant::now());
             self.read_power(&serial, false);
+        }
+        self.poll_charging();
+    }
+
+    /// Each battery device's charging state, read often, and its level read
+    /// again as soon as that changes.  A device that does not answer -- a
+    /// wireless one asleep, or out of range -- is left to the battery rate
+    /// until it does, so a silent one does not hold up every poll.
+    fn poll_charging(&mut self) {
+        let now = Instant::now();
+        let due: Vec<(String, Option<bool>)> = {
+            let shared = self.shared.lock().unwrap();
+            shared
+                .devices
+                .iter()
+                .filter(|d| shared.details.get(&d.serial).and_then(|x| x.caps.as_ref()).is_some_and(|caps| caps["battery"] == true))
+                .filter(|d| self.charging_due.get(&d.serial).is_none_or(|at| *at <= now))
+                .map(|d| (d.serial.clone(), shared.details.get(&d.serial).and_then(|x| x.charging)))
+                .collect()
+        };
+        for (serial, known) in due {
+            let charging = self.with(|c| c.device(&serial, "is_charging", vec![], None)).ok().and_then(|v| v.as_bool());
+            let next = if charging.is_some() { CHARGING_POLL } else { BATTERY_POLL };
+            self.charging_due.insert(serial.clone(), now + next);
+            if charging.is_some() && charging != known {
+                self.battery_at.insert(serial.clone(), Instant::now());
+                self.read_power(&serial, false);
+            }
         }
     }
 
