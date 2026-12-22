@@ -249,10 +249,14 @@ pub fn glow(painter: &egui::Painter, centre: egui::Pos2, radius: egui::Vec2, col
     painter.add(egui::Shape::mesh(mesh));
 }
 
-/// The mark: a green ring around a light core.
+/// The mark: a green ring around a lit core.  On dark the core is a pale
+/// glow; on light, where a pale core would all but vanish into the page and
+/// leave an empty ring, it is Razer's own bright green inside the darker
+/// green ring.
 pub fn logo(painter: &egui::Painter, centre: egui::Pos2, size: f32) {
+    let core = if palette().dark { Color32::from_rgb(0xC8, 0xFF, 0xB8) } else { Color32::from_rgb(0x44, 0xD6, 0x2C) };
     painter.circle_stroke(centre, size * 0.36, Stroke::new(size * 0.11, accent()));
-    painter.circle_filled(centre, size * 0.13, Color32::from_rgb(0xC8, 0xFF, 0xB8));
+    painter.circle_filled(centre, size * 0.13, core);
 }
 
 /// Chinese needs glyphs neither Segoe UI nor egui's own fonts have, and egui

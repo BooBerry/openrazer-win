@@ -1193,8 +1193,8 @@ pub fn number_field(ui: &mut Ui, id_salt: impl Hash + std::fmt::Debug, value: &m
     });
     let response = output.response;
     if let Some(unit) = unit {
-        let outer_right = response.rect.right() + right;
-        ui.painter().galley(pos2(outer_right - 8.0 - unit.size().x, response.rect.center().y - unit.size().y / 2.0), unit, theme::text_faint());
+        // The field's rect is its whole box, the margin the unit sits in included.
+        ui.painter().galley(pos2(response.rect.right() - 8.0 - unit.size().x, response.rect.center().y - unit.size().y / 2.0), unit, theme::text_faint());
     }
     let mut changed = false;
     if response.has_focus() {
